@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { ContactShadows } from '@react-three/drei';
+import { Environment, Lightformer, SoftShadows } from '@react-three/drei';
 import { Box, BOX } from './Box';
 import { SHELF, ShelfUnit, SectionLabel, sectionFloorY, slotX } from './ShelfUnit';
 import { palette } from './palette';
@@ -97,18 +97,62 @@ export function Scene({
     camera.lookAt(lookAt.current);
   });
 
+  // The carcass stands on a plinth, so the floor sits below both.
+  const unitHeight = sections.length * (SHELF.openingHeight + SHELF.plank) + SHELF.plank;
+  const roomFloorY = -unitHeight / 2 - SHELF.plinth;
+
   return (
     <>
-      <ambientLight intensity={0.75} />
+      {/* Soft shadow edges. Contact is sharp, the far end of a shadow is not. */}
+      <SoftShadows size={26} samples={10} focus={0.9} />
+
+      {/*
+        Lighting is an environment built from emissive panels rather than a
+        downloaded HDR: it costs nothing to ship and gives the timber something
+        to reflect, which is most of what separates wood from brown plastic.
+      */}
+      <Environment resolution={256}>
+        <Lightformer intensity={2.2} position={[2, 3, 4]} scale={[6, 6, 1]} color="#fff6e8" />
+        <Lightformer intensity={0.9} position={[-4, 1, 2]} scale={[5, 5, 1]} color="#eef2ff" />
+        <Lightformer intensity={0.5} position={[0, -2, 3]} scale={[6, 3, 1]} color="#fbfaf7" />
+        <Lightformer
+          intensity={1.1}
+          position={[0, 5, -3]}
+          rotation={[Math.PI / 2, 0, 0]}
+          scale={[8, 4, 1]}
+          color="#ffffff"
+        />
+      </Environment>
+
+      {/* The key. Everything else is bounce; this is what casts. */}
       <directionalLight
-        position={[2.5, 4, 5]}
-        intensity={1.5}
+        position={[2.6, 4.2, 3.4]}
+        intensity={2.1}
+        color="#fff4e2"
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.02}
         shadow-camera-near={0.5}
-        shadow-camera-far={20}
+        shadow-camera-far={18}
+        shadow-camera-left={-4}
+        shadow-camera-right={4}
+        shadow-camera-top={4}
+        shadow-camera-bottom={-4}
       />
-      <directionalLight position={[-3, 1.5, 2]} intensity={0.35} />
+      <ambientLight intensity={0.18} />
+
+      {/* The floor it stands on. Fog takes it to the page colour at distance,
+          so the room has no visible edge. */}
+      <mesh
+        position={[0, roomFloorY, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        receiveShadow
+      >
+        <planeGeometry args={[40, 40]} />
+        <meshStandardMaterial color="#cdc3b2" roughness={0.85} metalness={0} />
+      </mesh>
+      <fog attach="fog" args={[p.paper, 6, 17]} />
 
       <ShelfUnit sections={sections.length} />
 
@@ -138,14 +182,6 @@ export function Scene({
           </group>
         );
       })}
-
-      <ContactShadows
-        position={[0, -(sections.length * (SHELF.openingHeight + SHELF.plank)) / 2 - 0.02, 0]}
-        opacity={0.4}
-        scale={6}
-        blur={2.4}
-        far={2}
-      />
 
       <color attach="background" args={[p.paper]} />
     </>
