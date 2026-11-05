@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { ensureFonts, loadImage, paintCover, paintSpine, toTexture } from './covers';
+import { pixelate, quantizeCanvas } from './pixel';
 import type { ShelfProject } from './types';
 
 export interface BoxTextures {
@@ -34,7 +35,10 @@ export function useBoxTextures(project: ShelfProject, size: number): BoxTextures
 
       const spineCanvas = document.createElement('canvas');
       paintSpine(spineCanvas, project, Math.round(size * 0.75));
-      const spine = toTexture(spineCanvas, renderer);
+      // Snap to the palette, then sample hard: a smoothed Cover is the one
+      // thing that stops the scene reading as pixel art.
+      quantizeCanvas(spineCanvas);
+      const spine = pixelate(toTexture(spineCanvas, renderer)) as THREE.CanvasTexture;
       made.push(spine);
       if (cancelled) return;
       setTextures({ spine, cover: null });
@@ -44,7 +48,8 @@ export function useBoxTextures(project: ShelfProject, size: number): BoxTextures
 
       const coverCanvas = document.createElement('canvas');
       paintCover(coverCanvas, project, art, size);
-      const cover = toTexture(coverCanvas, renderer);
+      quantizeCanvas(coverCanvas);
+      const cover = pixelate(toTexture(coverCanvas, renderer)) as THREE.CanvasTexture;
       made.push(cover);
       if (cancelled) return;
       setTextures({ spine, cover });

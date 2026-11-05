@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Scene } from './Scene';
+import { PIXEL_SCALE } from './pixel';
 import type { ShelfProject, ShelfSection, ShelfState } from './types';
 
 /**
@@ -45,7 +46,14 @@ export default function Shelf({ sections, initialSlug = null }: Props) {
   // Read once, at mount. This island is client:only, so there is no server
   // render to disagree with.
   const [phone] = useState(() => isPhone());
-  const dpr = useMemo<[number, number]>(() => [1, phone ? 1.5 : 2], [phone]);
+  // The whole look: render at a fraction of the display size and let CSS scale
+  // it back up with nearest-neighbour. Phones render a touch finer, because a
+  // phone's pixels are already small and PIXEL_SCALE would turn the Spines to
+  // mush at that width.
+  const dpr = useMemo<number>(
+    () => 1 / (phone ? PIXEL_SCALE * 0.7 : PIXEL_SCALE),
+    [phone]
+  );
 
   useEffect(() => {
     document.documentElement.classList.add(LIVE_CLASS);

@@ -801,3 +801,12 @@ html.shelf-capable .wrap { display: none; }
 /* Pointer feedback lives in CSS rather than an inline style, so hovering a Box
    does not hand <Canvas> a fresh style object on every render. */
 .shelf[data-hovering='true'] canvas { cursor: pointer; }
+
+/* ---------- 8-bit ----------
+   The scene is rendered small and scaled up here. Without nearest-neighbour
+   the browser would smooth it straight back into a blurry low-res render,
+   which is the one thing that must not happen. */
+.shelf canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}

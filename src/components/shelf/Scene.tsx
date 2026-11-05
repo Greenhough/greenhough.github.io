@@ -4,7 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows } from '@react-three/drei';
 import { Box, BOX } from './Box';
 import { SHELF, ShelfUnit, SectionLabel, sectionFloorY, slotX } from './ShelfUnit';
-import { palette } from './palette';
+import { PALETTE } from './pixel';
 import type { ShelfSection, ShelfState } from './types';
 
 interface Props {
@@ -65,7 +65,6 @@ export function Scene({
   onInspect,
   onHover,
 }: Props) {
-  const p = palette();
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
   const lookAt = useRef(new THREE.Vector3(0, 0, 0));
@@ -99,16 +98,11 @@ export function Scene({
 
   return (
     <>
-      <ambientLight intensity={0.75} />
-      <directionalLight
-        position={[2.5, 4, 5]}
-        intensity={1.5}
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-near={0.5}
-        shadow-camera-far={20}
-      />
-      <directionalLight position={[-3, 1.5, 2]} intensity={0.35} />
+      {/* Hard, simple light. Toon shading steps it; a soft shadow would only
+          blur the pixels the whole look depends on. */}
+      <ambientLight intensity={1.5} />
+      <directionalLight position={[3, 5, 4]} intensity={2.4} castShadow shadow-mapSize={[512, 512]} />
+      <directionalLight position={[-3, 1, 2]} intensity={0.6} />
 
       <ShelfUnit sections={sections.length} />
 
@@ -147,7 +141,7 @@ export function Scene({
         far={2}
       />
 
-      <color attach="background" args={[p.paper]} />
+      <color attach="background" args={[PALETTE.paper]} />
     </>
   );
 }

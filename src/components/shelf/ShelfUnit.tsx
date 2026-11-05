@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { paintLabel, toTexture, ensureFonts } from './covers';
-import { palette } from './palette';
+import { PALETTE, makeToonGradient, pixelate } from './pixel';
 import { BOX } from './Box';
 
 /**
@@ -25,6 +25,8 @@ export const SHELF = {
   plank: 0.045,
   side: 0.055,
   back: 0.03,
+  /** The base the carcass stands on. */
+  plinth: 0.07,
 };
 
 /** Y of the floor of a Section, counting from the top down. */
@@ -51,6 +53,7 @@ function SectionLabel({ text, y }: { text: string; y: number }) {
       const canvas = document.createElement('canvas');
       paintLabel(canvas, text, 512);
       made = toTexture(canvas);
+      pixelate(made);
       if (cancelled) {
         made.dispose();
         return;
@@ -75,40 +78,51 @@ function SectionLabel({ text, y }: { text: string; y: number }) {
 }
 
 export function ShelfUnit({ sections }: { sections: number }) {
-  const p = palette();
   const unitHeight = sections * (SHELF.openingHeight + SHELF.plank) + SHELF.plank;
   const outerWidth = SHELF.innerWidth + SHELF.side * 2;
 
-  const wood = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: p.border, roughness: 0.78, metalness: 0 }),
-    [p.border]
+  // One ramp shared by every board: light lands in three flat steps.
+  const gradient = useMemo(() => makeToonGradient(3), []);
+  useEffect(() => () => gradient.dispose(), [gradient]);
+
+  const materials = useMemo(
+    () => ({
+      shelf: new THREE.MeshToonMaterial({ color: PALETTE.oak, gradientMap: gradient }),
+      upright: new THREE.MeshToonMaterial({ color: PALETTE.timber, gradientMap: gradient }),
+      plinth: new THREE.MeshToonMaterial({ color: PALETTE.walnut, gradientMap: gradient }),
+      back: new THREE.MeshToonMaterial({ color: PALETTE.bark, gradientMap: gradient }),
+    }),
+    [gradient]
   );
-  const backPanel = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: p.muted, roughness: 0.95, metalness: 0 }),
-    [p.muted]
+
+  useEffect(
+    () => () => {
+      for (const m of Object.values(materials)) m.dispose();
+    },
+    [materials]
   );
 
   const planks = [];
   for (let i = 0; i <= sections; i++) {
-    const y =
-      unitHeight / 2 - SHELF.plank / 2 - i * (SHELF.openingHeight + SHELF.plank);
+    const y = unitHeight / 2 - SHELF.plank / 2 - i * (SHELF.openingHeight + SHELF.plank);
     planks.push(
-      <mesh key={`plank-${i}`} position={[0, y, 0]} material={wood} castShadow receiveShadow>
+      <mesh key={`plank-${i}`} position={[0, y, 0]} material={materials.shelf} castShadow receiveShadow>
         <boxGeometry args={[outerWidth, SHELF.plank, SHELF.depth]} />
       </mesh>
     );
   }
 
+  // Square edges, not bevels: at this resolution a bevel is sub-pixel, and
+  // hard corners are what the format is built on.
   return (
     <group>
       {planks}
 
-      {/* uprights */}
       {[-1, 1].map((side) => (
         <mesh
           key={`side-${side}`}
           position={[side * (SHELF.innerWidth / 2 + SHELF.side / 2), 0, 0]}
-          material={wood}
+          material={materials.upright}
           castShadow
           receiveShadow
         >
@@ -116,13 +130,21 @@ export function ShelfUnit({ sections }: { sections: number }) {
         </mesh>
       ))}
 
-      {/* back panel, set behind the boxes so they read against something */}
       <mesh
         position={[0, 0, -SHELF.depth / 2 - SHELF.back / 2]}
-        material={backPanel}
+        material={materials.back}
         receiveShadow
       >
         <boxGeometry args={[outerWidth, unitHeight, SHELF.back]} />
+      </mesh>
+
+      <mesh
+        position={[0, -unitHeight / 2 - SHELF.plinth / 2, -0.012]}
+        material={materials.plinth}
+        castShadow
+        receiveShadow
+      >
+        <boxGeometry args={[outerWidth - 0.03, SHELF.plinth, SHELF.depth - 0.05]} />
       </mesh>
     </group>
   );
