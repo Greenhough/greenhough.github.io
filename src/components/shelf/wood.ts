@@ -73,11 +73,20 @@ export interface WoodOptions {
 }
 
 export const OAK: WoodOptions = {
-  light: [211, 180, 139],
-  dark: [168, 132, 88],
-  pore: [122, 90, 56],
-  grain: 26,
-  wander: 1.15,
+  light: [207, 178, 140],
+  dark: [179, 148, 109],
+  pore: [146, 115, 80],
+  grain: 34,
+  wander: 0.95,
+};
+
+/** Quiet, close-grained stock for the back panel, which must not compete. */
+export const BACKING: WoodOptions = {
+  light: [122, 101, 80],
+  dark: [108, 88, 69],
+  pore: [96, 78, 60],
+  grain: 48,
+  wander: 0.7,
 };
 
 export const WALNUT: WoodOptions = {
@@ -137,7 +146,7 @@ export function makeWood(size: number, opts: WoodOptions): WoodMaps {
       b = mix(b, pore[2], poreMask * 0.3);
 
       // Broad tonal drift so the board is not uniform end to end.
-      const drift = (turbulence(u * 1.2, v * 2.2, 1) - 0.5) * 8;
+      const drift = (turbulence(u * 1.2, v * 2.2, 1) - 0.5) * 5;
       r += drift;
       gg += drift;
       b += drift;

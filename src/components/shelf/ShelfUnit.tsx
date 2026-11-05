@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { RoundedBox } from '@react-three/drei';
+import { useThree } from '@react-three/fiber';
 import { paintLabel, toTexture, ensureFonts } from './covers';
-import { makeWood, OAK, WALNUT, type WoodMaps } from './wood';
+import { makeWood, OAK, type WoodMaps } from './wood';
 import { palette } from './palette';
 import { BOX } from './Box';
 
@@ -52,29 +53,25 @@ export function slotX(index: number): number {
  * each gets its own cheap clone so the grain can be scaled and turned to run
  * the length of that board.
  */
-function useWood(): { oak: WoodMaps; walnut: WoodMaps } | null {
-  const [maps, setMaps] = useState<{ oak: WoodMaps; walnut: WoodMaps } | null>(null);
+function useWood(): WoodMaps | null {
+  const [maps, setMaps] = useState<WoodMaps | null>(null);
 
   useEffect(() => {
-    // Painting the timber is pure pixel work on the main thread, so it waits.
-    // A plain delay rather than requestIdleCallback: idle time is exactly what
-    // the Spines are using to paint, and they must come first. They are what
-    // you read; the Shelf is only what they stand on. 256px is plenty once the
-    // map is tiled across a board.
-    const id = window.setTimeout(
-      () => setMaps({ oak: makeWood(256, OAK), walnut: makeWood(256, WALNUT) }),
-      1200
-    );
+    // One board's worth of timber is painted, and every piece tints and
+    // rescales its own copy. Painting a separate map per species looked no
+    // better and cost three times the pixel work, which the Spines pay for:
+    // they queue behind it on the main thread.
+    //
+    // It waits, too. The Spines are what you read; the Shelf is what they
+    // stand on.
+    const id = window.setTimeout(() => setMaps(makeWood(512, OAK)), 1200);
     return () => window.clearTimeout(id);
   }, []);
 
   useEffect(
     () => () => {
-      if (!maps) return;
-      for (const w of [maps.oak, maps.walnut]) {
-        w.map.dispose();
-        w.roughnessMap.dispose();
-      }
+      maps?.map.dispose();
+      maps?.roughnessMap.dispose();
     },
     [maps]
   );
@@ -84,11 +81,17 @@ function useWood(): { oak: WoodMaps; walnut: WoodMaps } | null {
 
 /** A board's own copy of the timber, scaled and turned for its grain direction. */
 function boardMaterial(
-  wood: WoodMaps | undefined,
+  wood: WoodMaps | null | undefined,
   repeat: [number, number],
   rotate: boolean,
   /** Flat colour used until the timber has been painted. */
   tint: string,
+  /**
+   * Highest anisotropic filtering the card allows. Without it the grain on any
+   * surface seen at a glancing angle, which on a shelf is most of them, breaks
+   * into bands.
+   */
+  anisotropy: number,
   /** Multiplied over the grain. Used to let a board sit back. */
   shade = '#ffffff'
 ): THREE.MeshStandardMaterial {
@@ -105,6 +108,10 @@ function boardMaterial(
     t.repeat.set(repeat[0], repeat[1]);
     t.center.set(0.5, 0.5);
     t.rotation = rotate ? Math.PI / 2 : 0;
+    t.anisotropy = anisotropy;
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
     t.needsUpdate = true;
   }
   material.map = map;
@@ -151,21 +158,24 @@ function SectionLabel({ text, y }: { text: string; y: number }) {
 export function ShelfUnit({ sections }: { sections: number }) {
   const p = palette();
   const wood = useWood();
+  const maxAnisotropy = useThree((s) => s.gl.capabilities.getMaxAnisotropy());
   const unitHeight = sections * (SHELF.openingHeight + SHELF.plank) + SHELF.plank;
   const outerWidth = SHELF.innerWidth + SHELF.side * 2;
 
   // Grain runs the length of every board: along X on the shelves, up the
   // uprights, and across the back panel.
   const materials = useMemo(() => {
-    const oak = wood?.oak;
+    const a = maxAnisotropy;
     return {
-      shelf: boardMaterial(oak, [1.1, 0.5], false, p.border),
-      upright: boardMaterial(oak, [1.6, 0.5], true, p.border),
-      plinth: boardMaterial(wood?.walnut, [1.2, 0.5], false, p.muted),
-      // The back panel is a backdrop for the Covers, so it is held down.
-      back: boardMaterial(wood?.walnut, [1.4, 1.2], false, p.muted, '#9c8a76'),
+      shelf: boardMaterial(wood, [1.1, 0.5], false, p.border, a),
+      upright: boardMaterial(wood, [1.6, 0.5], true, p.border, a, '#efe4d6'),
+      // Darker stock below, the way a plinth usually is.
+      plinth: boardMaterial(wood, [1.2, 0.5], false, p.muted, a, '#8c745c'),
+      // The back panel is a backdrop for the Covers, so it is held down: grain
+      // running up rather than across, tighter, and shaded back.
+      back: boardMaterial(wood, [2.4, 2.0], true, p.muted, a, '#8d7963'),
     };
-  }, [wood, p.border, p.muted]);
+  }, [wood, maxAnisotropy, p.border, p.muted]);
 
   useEffect(
     () => () => {
