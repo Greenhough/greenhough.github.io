@@ -35,7 +35,7 @@ cover: "../../assets/covers/magpie.png"
 </section>
 
 <figure class="cs-fig">
-  <img src="/assets/magpie-collect.gif" alt="Magpie starting from an empty board: an image is pasted with Command V, more images are dragged in, then a batch of links is pasted and their preview images appear" width="1000" height="640" loading="lazy">
+  <video src="/assets/magpie-collect.mp4" aria-label="Magpie starting from an empty board: an image is pasted with Command V, more images are dragged in, then a batch of links is pasted and their preview images appear" width="1000" height="640" autoplay loop muted playsinline preload="metadata"></video>
   <figcaption>Paste an image, drag in a few more, then paste a batch of links</figcaption>
 </figure>
 
@@ -44,7 +44,7 @@ cover: "../../assets/covers/magpie.png"
 </section>
 
 <figure class="cs-fig">
-  <img src="/assets/magpie-sort.gif" alt="Sorting in Magpie: clicking the Landing Pages board, opening a card's details panel with its tags and a note, then filtering by the gradient tag" width="1000" height="640" loading="lazy">
+  <video src="/assets/magpie-sort.mp4" aria-label="Sorting in Magpie: clicking the Landing Pages board, opening a card's details panel with its tags and a note, then filtering by the gradient tag" width="1000" height="640" autoplay loop muted playsinline preload="metadata"></video>
   <figcaption>A board, the details panel, then everything tagged "gradient"</figcaption>
 </figure>
 

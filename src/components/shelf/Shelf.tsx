@@ -356,7 +356,9 @@ export default function Shelf({
     <div className="shelf" data-state={state} data-hovering={hovering ? 'true' : undefined}>
       <Canvas
         className="shelf-canvas"
-        shadows
+        // Plain PCF: three.js dropped the soft shadow map, and asking for it
+        // only fell back to this with a console warning.
+        shadows="percentage"
         // No tone mapping. Almost everything on screen is baked, and a bake
         // left Blender already mapped to a display; mapping the canvas again
         // was only ever right for the Books, and a Book at rest is now baked

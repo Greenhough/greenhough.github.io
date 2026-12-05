@@ -6,7 +6,6 @@ import { Box, BOX } from './Box';
 import { SHELF, SectionLabel, sectionFloorY, slotX } from './ShelfUnit';
 import { ShelfModel } from './ShelfModel';
 import { BookStack } from './BookStack';
-import { palette } from './palette';
 import { Paper } from './Paper';
 import { Sticker } from './Sticker';
 import { Console } from './Console';
@@ -262,7 +261,6 @@ export function Scene({
   onVisitLaptop,
   onBust,
 }: Props) {
-  const p = palette();
   const camera = useThree((s) => s.camera);
   const canvas = useThree((s) => s.gl.domElement);
   // Not at the Laptop: there a drag is a game being played.
