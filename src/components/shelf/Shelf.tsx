@@ -99,7 +99,9 @@ export default function Shelf({
   const [hovering, setHovering] = useState(false);
   // The Bust has been clicked: he says his line and it shows as a subtitle,
   // which fades ('parting') once he is done. It goes at once if anything else
-  // is picked. If the sound cannot play, the words simply stay up.
+  // is picked. Pointing at a Box is not picking it: the Box still slides out,
+  // but he finishes his line and the subtitle keeps the HUD until he does.
+  // If the sound cannot play, the words simply stay up.
   const [musing, setMusing] = useState<false | 'on' | 'parting'>(false);
   const parting = useRef<number | undefined>(undefined);
   // Which record is out of the row, and whether it is on the player. Nothing
@@ -208,9 +210,18 @@ export default function Shelf({
     });
   }, [musing, quiet]);
   useEffect(() => {
-    if (focusedSlug || place !== 'shelf' || state !== 'browsing') quiet();
-  }, [focusedSlug, place, state, quiet]);
+    if (place !== 'shelf' || state !== 'browsing') quiet();
+  }, [place, state, quiet]);
   useEffect(() => quiet, [quiet]);
+
+  /** A Box chosen on purpose (a tap, an arrow key) puts the Bust's line away. */
+  const pick = useCallback(
+    (slug: string | null) => {
+      quiet();
+      setFocusedSlug(slug);
+    },
+    [quiet]
+  );
 
   const openBooks = useCallback(() => {
     window.location.href = '/books';
@@ -319,11 +330,11 @@ export default function Shelf({
 
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault();
-        setFocusedSlug(ordered[Math.min(ordered.length - 1, i + 1)]?.slug ?? focusedSlug);
+        pick(ordered[Math.min(ordered.length - 1, i + 1)]?.slug ?? focusedSlug);
         if (state !== 'browsing') browse();
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault();
-        setFocusedSlug(ordered[Math.max(0, i - 1)]?.slug ?? focusedSlug);
+        pick(ordered[Math.max(0, i - 1)]?.slug ?? focusedSlug);
         if (state !== 'browsing') browse();
       } else if (e.key === 'Enter') {
         e.preventDefault();
@@ -339,7 +350,7 @@ export default function Shelf({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [state, place, ordered, focusedSlug, browse, inspect, open, flipRecord, togglePlay, goTo]);
+  }, [state, place, ordered, focusedSlug, browse, inspect, open, flipRecord, togglePlay, goTo, pick]);
 
   return (
     <div className="shelf" data-state={state} data-hovering={hovering ? 'true' : undefined}>
@@ -370,7 +381,7 @@ export default function Shelf({
             post={post}
             textureSize={phone ? 512 : 1024}
             phone={phone}
-            onFocus={setFocusedSlug}
+            onFocus={pick}
             onPreview={preview}
             onInspect={inspect}
             onOpenPost={openPost}
@@ -559,7 +570,7 @@ export default function Shelf({
         </div>
       )}
 
-      {place === 'shelf' && !focused && musing && (
+      {place === 'shelf' && musing && (
         <div className={`shelf-hud shelf-hud-bust${musing === 'parting' ? ' parting' : ''}`}>
           <figure className="shelf-hud-text">
             <figcaption className="shelf-hud-eyebrow">
@@ -585,7 +596,7 @@ export default function Shelf({
         </div>
       )}
 
-      {place === 'shelf' && focused && (
+      {place === 'shelf' && focused && !musing && (
         <div className="shelf-hud">
           <div className="shelf-hud-text">
             <div className="shelf-hud-eyebrow">{focused.eyebrow}</div>
