@@ -8,3 +8,9 @@ build/
 
 # scripts/shelf.py gets imported by hand for one-off checks, which leaves this
 __pycache__/
+
+# Local secrets: never commit
+.env
+.env.*
+.dev.vars
+.dev.vars.*
