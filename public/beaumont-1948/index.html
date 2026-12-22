@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Beaumont about 1948</title>
+<meta name="description" content="A draft 3D model of the village of Beaumont, Alberta, about 1948. Walk the streets and click on buildings.">
+<meta property="og:type" content="website"><meta property="og:title" content="Beaumont about 1948"><meta property="og:description" content="A draft 3D model of the village of Beaumont, Alberta, about 1948. Walk the streets and click on buildings."><meta property="og:url" content="https://evangreenhough.com/beaumont-1948/"><meta property="og:image" content="https://evangreenhough.com/beaumont-1948/preview.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=ef1107484c">
+<link rel="modulepreload" href="app.js?v=ef1107484c">
+<style>footer a{color:inherit;pointer-events:auto}</style>
+<link rel="preload" href="terrain.json?v=ef1107484c" as="fetch" crossorigin>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D model of Beaumont, Alberta, about 1948"></canvas>
+<header>
+  <h1>Beaumont <span>about 1948</span></h1>
+  <p id="hint">Drag to look around. Scroll to zoom. Click a building to read about it.</p>
+</header>
+<nav aria-label="Views">
+  <div class="group" role="group" aria-label="How to look">
+    <button data-view="orbit" aria-pressed="true">Look from above</button>
+    <button data-view="walk" aria-pressed="false">Walk the streets</button>
+  </div>
+  <label class="pick">Go to <select id="places"><option value="">a building</option></select></label>
+  <label class="pick">Old photo view <select id="photos"><option value="">choose one</option><option value="48">About 1948, from the east</option><option value="55">About 1955, from the southwest</option><option value="67">1967, from the southeast</option></select></label>
+  <label class="tick"><input type="checkbox" id="evidence"> Show what is a guess</label>
+</nav>
+<div id="legend" hidden>
+  <h2>How sure are we?</h2>
+  <ul><li><i class="doc"></i>Seen in a photo</li><li><i class="part"></i>Partly seen, or estimated</li><li><i class="guess"></i>A guess</li></ul>
+  <label class="tick"><input type="checkbox" id="hideguess"> Hide the guesses</label>
+  <p>This shows shape and position. Most paint colours are guesses everywhere. The ground is painted by eye from the 1948 photo.</p>
+</div>
+<aside id="card" hidden aria-live="polite"></aside>
+<div id="tag" hidden></div>
+<div id="pad" hidden><button data-k="KeyW" aria-label="Walk forward">▲</button><button data-k="KeyS" aria-label="Walk back">▼</button></div>
+<footer>Draft for review, with some guesswork: <a href="questions.html">what we are unsure of</a>. Church outline and roads © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</footer>
+<div id="load">Setting out the buildings…</div>
+<script>
+// if the scene cannot start, say so instead of leaving the loading message up
+addEventListener('error', () => { const e = document.getElementById('load'); if (e) e.textContent = 'The scene could not start. Reload the page to try again.'; });
+addEventListener('unhandledrejection', () => dispatchEvent(new Event('error')));
+</script>
+<script type="module" src="app.js?v=ef1107484c"></script>
+</body></html>
