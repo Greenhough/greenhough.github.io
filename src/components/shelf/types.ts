@@ -63,6 +63,16 @@ export interface ShelfRecord {
   ink: string;
 }
 
+/** A site of Evan's, pinned to the Pinboard. */
+export interface ShelfPin {
+  id: string;
+  title: string;
+  url: string;
+  blurb: string;
+  /** Its picture, as a URL. */
+  art: string;
+}
+
 /** One of the Board games stacked in the Console, as its side is lettered. */
 export interface ShelfBoardGame {
   /** The entry id, which names its art in public/assets/board-games/room/. */

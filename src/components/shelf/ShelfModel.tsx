@@ -44,6 +44,8 @@ const RECORD = /^RoomRecord$/;
 const LEAF = /^Room(FloorPlant|TopPlant|Plant)Leaf/;
 /** Marcus Aurelius. Dressing that answers when spoken to: see BustProps. */
 const BUST = 'RoomBust';
+/** The blank sheets baked onto the Pinboard. Taken down, because Pinned.tsx pins the real things over them. */
+const BLANK_SHEET = /^RoomPinned\d$/;
 
 /**
  * The Console's end panels run up through its top board, so each one's top
@@ -199,6 +201,7 @@ export function ShelfModel({ phone = false, onBust, onHover }: Props) {
     root.traverse((child) => {
       if (RECORD.test(child.name)) record = child;
       if (child.name === BUST) bust = child;
+      if (BLANK_SHEET.test(child.name)) child.visible = false;
       if (LEAF.test(child.name)) {
         leaves.push({
           object: child,

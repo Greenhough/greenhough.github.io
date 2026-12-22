@@ -1,6 +1,6 @@
 import { getCollection } from 'astro:content';
 import { getImage } from 'astro:assets';
-import type { ShelfBoardGame, ShelfPost, ShelfRecord, ShelfSection } from '../components/shelf/types';
+import type { ShelfBoardGame, ShelfPin, ShelfPost, ShelfRecord, ShelfSection } from '../components/shelf/types';
 import { monthYear } from './format';
 
 /**
@@ -103,12 +103,26 @@ export async function getBoardGameBoxes(): Promise<ShelfBoardGame[]> {
     .map((entry) => ({ id: entry.id, title: entry.data.title, ...entry.data.box! }));
 }
 
+/** The sites on the Pinboard, in the order its spots are filled. */
+export async function getPins(): Promise<ShelfPin[]> {
+  return (await getCollection('pins'))
+    .sort((a, b) => a.data.order - b.data.order)
+    .map(({ id, data }) => ({
+      id,
+      title: data.title,
+      url: data.url,
+      blurb: data.blurb,
+      art: `/assets/pinboard/${id}.webp`,
+    }));
+}
+
 /** Everything the room shows that is not a Project, for the pages that carry it. */
 export async function getRoomContent() {
-  const [post, records, boardGames] = await Promise.all([
+  const [post, records, boardGames, pins] = await Promise.all([
     getLatestPost(),
     getRecords(),
     getBoardGameBoxes(),
+    getPins(),
   ]);
-  return { post, records, boardGames };
+  return { post, records, boardGames, pins };
 }

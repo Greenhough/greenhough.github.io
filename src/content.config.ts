@@ -175,4 +175,22 @@ const books = defineCollection({
   }),
 });
 
-export const collections = { work, posts, records, boardGames, books };
+/**
+ * Evan's other sites, pinned to the Pinboard and listed on /work. Each one's
+ * picture is public/assets/pinboard/{id}.webp, cut to its spot's proportions:
+ * see PIN_SPOTS in Pinned.tsx, which holds two so far.
+ */
+const pins = defineCollection({
+  loader: file('./src/content/room/pins.json'),
+  schema: z.object({
+    order: z.number().int().positive(),
+    title: z.string(),
+    url: z.url(),
+    /** One line, from the site itself. */
+    blurb: z.string(),
+    /** Alt text for the picture on /work. */
+    alt: z.string(),
+  }),
+});
+
+export const collections = { work, posts, records, boardGames, books, pins };

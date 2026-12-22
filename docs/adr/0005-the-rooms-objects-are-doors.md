@@ -191,3 +191,16 @@ the record was given colours for. A record without a file, or whose file fails t
 still gets the lettered card in its `sleeve` and `ink` colours, so adding one to
 `records.json` never waits on finding its art. The sleeves baked into the row stay plain
 cards: they are edge on and a few pixels wide.
+
+## Addendum, 2026-12-22: the Pinboard holds the Portrait and the Pins
+
+The Pinboard was to be the About, as the fifth View, and waited on photographs. It is
+filled without one instead. The Portrait, a painting of Evan, takes the left half. The
+right half holds Pins: his other sites, each a picture that opens the site in a new tab,
+the only doors in the Room that lead off it.
+
+There is still no View here, so the ceiling of five is not spent. The Pins follow the
+one-source rule: they live in `src/content/room/pins.json`, and the Flat Site lists them on
+`/work`. The blank sheets are still in the baked model and are hidden in `ShelfModel.tsx`.
+The cork behind them is baked dark, so whatever replaces one has to cover it until the
+next bake.

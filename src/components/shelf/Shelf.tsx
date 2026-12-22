@@ -8,6 +8,7 @@ import Bones from '../bones/Bones';
 import { MEDITATION } from '../../data/meditation';
 import type {
   ShelfBoardGame,
+  ShelfPin,
   ShelfPlace,
   ShelfPost,
   ShelfProject,
@@ -32,6 +33,8 @@ interface Props {
   records?: ShelfRecord[];
   /** The Board games stacked in the Console, top first. */
   boardGames?: ShelfBoardGame[];
+  /** Evan's other sites, on the Pinboard. */
+  pins?: ShelfPin[];
   /** Slug to open in Inspecting, when the visitor landed on /box/{slug}. */
   initialSlug?: string | null;
   /** Where the camera starts, when the visitor landed on /work or /writing. */
@@ -77,12 +80,14 @@ function placeUrl(place: ShelfPlace): string {
 // Stable when a page passes none, for the same reason as RESIZE and CAMERA.
 const NO_RECORDS: ShelfRecord[] = [];
 const NO_GAMES: ShelfBoardGame[] = [];
+const NO_PINS: ShelfPin[] = [];
 
 export default function Shelf({
   sections,
   post = null,
   records = NO_RECORDS,
   boardGames = NO_GAMES,
+  pins = NO_PINS,
   initialSlug = null,
   initialPlace = 'shelf',
 }: Props) {
@@ -97,6 +102,8 @@ export default function Shelf({
   const [focusedSlug, setFocusedSlug] = useState<string | null>(initialSlug);
   const [place, setPlace] = useState<ShelfPlace>(initialPlace);
   const [hovering, setHovering] = useState(false);
+  // The Pin under the pointer, which the HUD names while it is there.
+  const [pointed, setPointed] = useState<ShelfPin | null>(null);
   // The Bust has been clicked: he says his line and it shows as a subtitle,
   // which fades ('parting') once he is done. It goes at once if anything else
   // is picked. Pointing at a Box is not picking it: the Box still slides out,
@@ -222,6 +229,15 @@ export default function Shelf({
     },
     [quiet]
   );
+
+  const pointPin = useCallback((pin: ShelfPin | null) => {
+    setHovering(pin !== null);
+    setPointed(pin);
+  }, []);
+  /** A Pin is another site, so unlike every other door it opens beside the room. */
+  const openPin = useCallback((pin: ShelfPin) => {
+    window.open(pin.url, '_blank', 'noopener');
+  }, []);
 
   const openBooks = useCallback(() => {
     window.location.href = '/books';
@@ -352,6 +368,9 @@ export default function Shelf({
     return () => window.removeEventListener('keydown', onKey);
   }, [state, place, ordered, focusedSlug, browse, inspect, open, flipRecord, togglePlay, goTo, pick]);
 
+  /** Only while Browsing the Shelf, and not over the Bust's line. */
+  const naming = place === 'shelf' && state === 'browsing' && !musing ? pointed : null;
+
   return (
     <div className="shelf" data-state={state} data-hovering={hovering ? 'true' : undefined}>
       <Canvas
@@ -391,6 +410,9 @@ export default function Shelf({
             records={records}
             recordIndex={recordIndex}
             boardGames={boardGames}
+            pins={pins}
+            onOpenPin={openPin}
+            onPointPin={pointPin}
             onVisitConsole={visitConsole}
             onFlipRecord={flipRecord}
             onTogglePlay={togglePlay}
@@ -584,7 +606,17 @@ export default function Shelf({
         </div>
       )}
 
-      {place === 'shelf' && !focused && !musing && (
+      {naming && (
+        <div className="shelf-hud">
+          <div className="shelf-hud-text">
+            <div className="shelf-hud-eyebrow">On the board</div>
+            <h2 className="shelf-hud-title">{naming.title}</h2>
+            <p className="shelf-hud-summary">{naming.blurb} Opens in a new tab.</p>
+          </div>
+        </div>
+      )}
+
+      {place === 'shelf' && !focused && !musing && !naming && (
         <div className="shelf-hud">
           <div className="shelf-hud-text">
             <div className="shelf-hud-eyebrow">Work</div>
@@ -598,7 +630,7 @@ export default function Shelf({
         </div>
       )}
 
-      {place === 'shelf' && focused && !musing && (
+      {place === 'shelf' && focused && !musing && !naming && (
         <div className="shelf-hud">
           <div className="shelf-hud-text">
             <div className="shelf-hud-eyebrow">{focused.eyebrow}</div>

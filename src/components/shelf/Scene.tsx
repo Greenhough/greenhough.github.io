@@ -8,6 +8,7 @@ import { ShelfModel } from './ShelfModel';
 import { BookStack } from './BookStack';
 import { Paper } from './Paper';
 import { Sticker } from './Sticker';
+import { Pinned } from './Pinned';
 import { Console } from './Console';
 import { DeskLamp } from './DeskLamp';
 import { WallClock } from './WallClock';
@@ -17,6 +18,7 @@ import { easeFor, isFrozen, roomTime } from './clock';
 import { applyOrbit, useOrbit } from './useOrbit';
 import type {
   ShelfBoardGame,
+  ShelfPin,
   ShelfPlace,
   ShelfPost,
   ShelfRecord,
@@ -41,6 +43,9 @@ interface Props {
   records: ShelfRecord[];
   recordIndex: number;
   boardGames: ShelfBoardGame[];
+  pins: ShelfPin[];
+  onOpenPin: (pin: ShelfPin) => void;
+  onPointPin: (pin: ShelfPin | null) => void;
   onVisitConsole: () => void;
   onFlipRecord: () => void;
   onTogglePlay: () => void;
@@ -253,6 +258,9 @@ export function Scene({
   records,
   recordIndex,
   boardGames,
+  pins,
+  onOpenPin,
+  onPointPin,
   onVisitConsole,
   onFlipRecord,
   onTogglePlay,
@@ -447,6 +455,14 @@ export function Scene({
 
       {/* A Claude sticker on the Pinboard. */}
       <Sticker />
+
+      {/* And Evan in oils, and the sites he runs. */}
+      <Pinned
+        pins={pins}
+        active={place === 'shelf' && state === 'browsing'}
+        onOpen={onOpenPin}
+        onPoint={onPointPin}
+      />
 
       {/* The clock over the Pinboard: its face and its hands, at the
           visitor's own time. */}

@@ -86,8 +86,16 @@ What the Room sounds like, once the visitor switches it on in the nav: the wind 
 _Avoid_: audio, music (which is what the Record player plays), soundtrack, SFX
 
 **Pinboard**:
-The cork board on the back wall right of the Shelf, with blank paper pinned to it. Dressing: nothing on it is clickable.
+The cork board on the back wall right of the Shelf. The Portrait takes its left half and the Pins its right. Has no View of its own.
 _Avoid_: board, moodboard, gallery
+
+**Portrait**:
+Evan in oils, printed and pinned to the left half of the Pinboard. Dressing: it is not clickable.
+_Avoid_: painting (the Paintings are the two over the Console), photo, avatar
+
+**Pin**:
+One of Evan's other sites, pinned to the Pinboard as a picture and opened in a new tab. Also listed on `/work`, so it does not live only in the Room.
+_Avoid_: link, card, postcard, Project (a Pin has no Write-up)
 
 **Console**:
 The low cabinet right of the Shelf, with the Sleeves and the Board games in it and the Record player on it. The two Paintings hang over it. Has a View of its own, whose URL is `/music`.
@@ -107,7 +115,7 @@ _Avoid_: boxes, games (unqualified), Boxes
 
 **Paintings**:
 The two framed pictures over the Console: Friedrich's *Wanderer above the Sea of Fog* and Aivazovsky's *Ship on Stormy Seas*. Real paintings Evan chose, both long out of copyright. The frames are baked; the pictures are drawn live.
-_Avoid_: prints, art, posters, photos (which is what the Pinboard is waiting for)
+_Avoid_: prints, art, posters, photos
 
 **Bust**:
 Marcus Aurelius in marble, on top of the Shelf to the right of the plant. Dressing that answers: clicked from the Shelf, it says the Meditation aloud, with the words as a subtitle in the HUD. It leads nowhere and has no View.

@@ -18,6 +18,8 @@ const work = (await getCollection('work')).sort(
 // reload. Everything below is the Flat Site, unchanged. See docs/adr/0005.
 const sections = await getShelfSections();
 const room = await getRoomContent();
+// The sites on the Pinboard, so they do not live only in the room.
+const pins = (await getCollection('pins')).sort((a, b) => a.data.order - b.data.order);
 ---
 
 <Base
@@ -55,4 +57,37 @@ const room = await getRoomContent();
       }
     </div>
   </section>
+
+  <section class="sec">
+    <div class="sec-head">
+      <h2 class="sec-title">My other sites</h2>
+    </div>
+    <div class="proj-list">
+      {
+        pins.map((pin) => (
+          <a class="proj pin" href={pin.data.url} target="_blank" rel="noopener">
+            <img src={`/assets/pinboard/${pin.id}.webp`} alt={pin.data.alt} loading="lazy" decoding="async" />
+            <div>
+              <h3 class="proj-title">{pin.data.title}</h3>
+              <p class="proj-desc">{pin.data.blurb}</p>
+            </div>
+          </a>
+        ))
+      }
+    </div>
+  </section>
 </Base>
+
+<style>
+  .pin {
+    display: grid;
+    grid-template-columns: 120px 1fr;
+    gap: 24px;
+    align-items: center;
+  }
+  .pin img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+</style>
