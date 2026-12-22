@@ -1,0 +1,1 @@
+import{h as e,t}from"./shared.js?v=cb7508a2f7";onmessage=async({data:{job:n,terrain:r}})=>{try{e(await(await fetch(r)).json());let i=t[n](),a=[],o=e=>{ArrayBuffer.isView(e)?a.push(e.buffer):e&&typeof e==`object`&&Object.values(e).forEach(o)};o(i),postMessage(i,a)}catch{postMessage(null)}};
