@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { ensureFonts, loadImage, paintCover, paintSpine, toTexture } from './covers';
+import { expectPart, partArrived } from './clock';
 import type { ShelfProject } from './types';
 
 export interface BoxTextures {
@@ -56,6 +57,16 @@ export function useBoxTextures(project: ShelfProject, size: number): BoxTextures
       made.forEach((t) => t.dispose());
     };
   }, [project, size, renderer]);
+
+  // The lamps wait for a Box to be bound. See expectPart in clock.ts.
+  const part = `box:${project.slug}`;
+  useEffect(() => {
+    expectPart(part);
+    return () => partArrived(part);
+  }, [part]);
+  useEffect(() => {
+    if (textures.cover) partArrived(part);
+  }, [textures.cover, part]);
 
   return textures;
 }

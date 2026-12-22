@@ -6,6 +6,7 @@ import { BOX_LIGHT, bakeInto, prepareLight, stackTile } from './bakedLight';
 import { ensureFonts, loadImage, paintReadCover, paintReadSpine, toTexture } from './covers';
 import { READ_BOOKS, coverFor } from './readBooks';
 import { BOX, COVER_SPAN } from './Box';
+import { expectPart, partArrived } from './clock';
 import { model } from './models';
 import { answer, usePointing, type OnPoint } from './pointing';
 
@@ -170,6 +171,15 @@ export function BookStack({ onOpen, onPoint }: Props) {
 
   useEffect(() => () => stack?.materials.forEach((m) => m.dispose()), [stack]);
 
+  // The lamps wait for the stack. See expectPart in clock.ts.
+  useEffect(() => {
+    expectPart('book-stack');
+    return () => partArrived('book-stack');
+  }, []);
+  useEffect(() => {
+    if (stack) partArrived('book-stack');
+  }, [stack]);
+
   if (!stack) return null;
 
   return (
@@ -213,3 +223,5 @@ export function BookStack({ onOpen, onPoint }: Props) {
 }
 
 useGLTF.preload(MODEL);
+// The jackets too, while the room is still on its way, so the stack is not last in.
+READ_BOOKS.forEach((book) => void loadImage(coverFor(book)));

@@ -56,13 +56,41 @@ export function lampLevel(t: number): number {
 let litAt: number | null = null;
 
 /**
- * How far on the lamps are right now. They strike once, when the room first
- * draws, which is the first time anything asks. Frozen time is taken as time
+ * What the lamps are waiting for.
+ *
+ * The Books and the Book stack are painted once their covers are in, which can
+ * be a moment after the room itself draws. Lit straight away, the room showed
+ * bare books and a black patch on the Desk where the stack goes. So each says
+ * when it is expected and when it is there, and the lamps strike on a finished
+ * room: until then it stands in the dusk, which hides a book turning up. Only
+ * for so long, because a room that never lights is worse than a late book.
+ */
+const expected = new Set<string>();
+const LONGEST_WAIT = 1.5;
+let askedAt: number | null = null;
+
+export function expectPart(name: string): void {
+  expected.add(name);
+}
+export function partArrived(name: string): void {
+  expected.delete(name);
+}
+
+/**
+ * How far on the lamps are right now. They strike once, when the room is
+ * first drawn with everything in it (see expectPart). Frozen time is taken as time
  * since then, so `?t=0.4` is a still of the flicker itself.
  */
 export function lampsNow(): number {
   const t = roomTime();
-  if (litAt === null) litAt = isFrozen ? 0 : t;
+  if (litAt === null) {
+    if (isFrozen) litAt = 0;
+    else {
+      askedAt ??= t;
+      if (expected.size > 0 && t - askedAt < LONGEST_WAIT) return 0;
+      litAt = t;
+    }
+  }
   return lampLevel(t - litAt);
 }
 

@@ -21,7 +21,7 @@ interface Props {
    * /box/{slug} state URLs point at the Write-up they are a view of.
    */
   canonicalPath?: string;
-  /** Picture for link previews, 1200 by 630. Defaults to the site's own. */
+  /** Picture for link previews, 1200 by 630. Defaults to one of the room: see PUBLISHING.md. */
   image?: string;
 }
 
@@ -33,7 +33,7 @@ const {
   ogType = 'website',
   robots,
   canonicalPath,
-  image = '/assets/og-image.png',
+  image = '/assets/room-preview.jpg',
 } = Astro.props;
 
 const canonical = new URL(canonicalPath ?? path, Astro.site).href;

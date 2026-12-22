@@ -687,6 +687,11 @@ a { color: inherit; }
    flashes before the Shelf covers it. Removed again by the failsafe if the
    island does not come up. */
 html.shelf-capable body { overflow: hidden; }
+/* The room in the dark from the first paint, the same colour .shelf has. Until
+   the island is up there is nothing else on the page, and the Flat Site's
+   cream made that a white flash before a night room. */
+html.shelf-capable,
+html.shelf-capable body { background: #16171d; }
 html.shelf-capable .wrap { display: none; }
 
 .shelf {

@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExt
 import { Canvas } from '@react-three/fiber';
 import { Scene } from './Scene';
 import { turntable } from './clock';
+import { ensureFonts, loadImage } from './covers';
 import { hush, speak } from './voice';
 import { hear, onSound, setSound, soundOn, soundPlace, soundRecord } from './sound';
 import { captionFor, type OnPoint, type Pointed } from './pointing';
@@ -125,6 +126,12 @@ export default function Shelf({
   // Read once, at mount. This island is client:only, so there is no server
   // render to disagree with.
   const [phone] = useState(() => isPhone());
+  // The lettering and the covers' art, asked for while the room is still
+  // loading rather than once it has: the lamps wait for both (clock.ts).
+  useEffect(() => {
+    void ensureFonts();
+    for (const { art } of ordered) if (art) void loadImage(phone ? art.small : art.large);
+  }, [ordered, phone]);
   const dpr = useMemo<[number, number]>(() => [1, phone ? 1.5 : 2], [phone]);
 
   // The Room's sound: off until the switch in the nav is clicked. See sound.ts.

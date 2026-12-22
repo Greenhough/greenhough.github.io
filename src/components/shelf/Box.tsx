@@ -258,7 +258,9 @@ export function Box({
       }}
       {...pointing}
     >
-      <primitive object={model.root} />
+      {/* Not until it is lettered: bare, a Book is a pale slab, and it shows
+          even with the lamps off. */}
+      <primitive object={model.root} visible={textures.spine !== null} />
     </group>
   );
 }

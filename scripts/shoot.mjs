@@ -23,6 +23,8 @@
  *   --key <a,b>       press these keys in turn, 1.8s apart
  *   --keywait <ms>    or this far apart, to catch something mid-move
  *   --fps             measure frames a second over three seconds
+ *   --share           the picture for link previews: the room, with the name
+ *                     on it and no nav or HUD. See PUBLISHING.md.
  *
  * No dependencies: it starts the Chrome already on this Mac and talks to it
  * over the DevTools protocol, with the WebSocket and fetch that Node has built
@@ -173,6 +175,24 @@ if (canvasUp === null) errors.push('the canvas never came up');
 await evaluate(
   `(() => { const s = document.createElement('style'); s.textContent = 'astro-dev-toolbar{display:none!important}'; document.head.appendChild(s); })()`
 );
+
+if (options.share) {
+  // The room does the talking; the name is what a small preview has to carry.
+  await evaluate(`(() => {
+    const s = document.createElement('style');
+    s.textContent = \`
+      .shelf-nav, .shelf-hud { display: none !important; }
+      .share { position: fixed; left: 0; bottom: 0; z-index: 10; padding: 200px 260px 40px 44px;
+        background: radial-gradient(ellipse at 0 100%, rgb(14 12 10 / .92), rgb(14 12 10 / .6) 45%, rgb(14 12 10 / 0) 70%);
+        font: 800 58px/1 Archivo, sans-serif; letter-spacing: -.02em; color: #fbfaf7; }
+      .share b { display: block; color: #6fcf9b; height: 44px; }\`;
+    document.head.appendChild(s);
+    const d = document.createElement('div');
+    d.className = 'share';
+    d.innerHTML = '<b>*</b>Evan<br>Greenhough';
+    document.body.appendChild(d);
+  })()`);
+}
 
 const point = (value) => value.split(',').map(Number);
 if (options.mouse) {

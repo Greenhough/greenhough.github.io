@@ -268,6 +268,21 @@ Do not hand-maintain any of this:
   and therefore on every page. It also anchors Search Console verification, so do
   not remove it.
 
+### The picture in link previews
+
+Every page without an `image` of its own shares `public/assets/room-preview.jpg`,
+a still of the room. When the Shelf has changed enough for it to look out of
+date, build, serve, and take it again:
+
+```bash
+node scripts/shoot.mjs share "/?t=30&weather=clear&lamp=on" 1200 630 --share
+```
+
+Save `build/shots/share.png` as a JPEG under a **new name**, and change the default
+in `src/components/BaseHead.astro` to match. LinkedIn and the rest hold on to a
+picture by its address, so the same name would go on showing the old one.
+`og-image.png` is the old picture; `public/archive/` still uses it.
+
 ## What is not in the collections
 
 - **`public/urea-volatilization.html`** and **`public/urea-volatilization-methodology.html`**
