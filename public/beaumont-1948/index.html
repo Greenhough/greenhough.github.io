@@ -7,17 +7,23 @@
 <meta name="description" content="A draft 3D model of the village of Beaumont, Alberta, about 1948. Walk the streets and click on buildings.">
 <meta property="og:type" content="website"><meta property="og:title" content="Beaumont about 1948"><meta property="og:description" content="A draft 3D model of the village of Beaumont, Alberta, about 1948. Walk the streets and click on buildings."><meta property="og:url" content="https://evangreenhough.com/beaumont-1948/"><meta property="og:image" content="https://evangreenhough.com/beaumont-1948/preview.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=ef1107484c">
-<link rel="modulepreload" href="app.js?v=ef1107484c">
+<link rel="stylesheet" href="style.css?v=b500e92da0">
+<link rel="modulepreload" href="app.js?v=b500e92da0">
 <style>footer a{color:inherit;pointer-events:auto}</style>
-<link rel="preload" href="terrain.json?v=ef1107484c" as="fetch" crossorigin>
+<link rel="preload" href="terrain.json?v=b500e92da0" as="fetch" crossorigin>
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="3D model of Beaumont, Alberta, about 1948"></canvas>
+<img id="old" alt="Aerial photo of Beaumont about 1948, seen from the east" hidden>
 <header>
   <h1>Beaumont <span>about 1948</span></h1>
   <p id="hint">Drag to look around. Scroll to zoom. Click a building to read about it.</p>
+  <button id="start">Take the tour</button>
 </header>
+<div id="dock">
+<div id="simple" role="status" hidden>Switched to a simpler picture so it runs smoothly here. <button id="keep">OK</button><button id="full">Switch back</button></div>
+<div id="fade" hidden><label><span>1948 photo</span><input type="range" min="0" max="100" value="0" aria-label="Fade from the 1948 photo to the model"><span>Model</span></label><small>Photo: Beaumont &amp; District Heritage Society</small></div>
+<section id="tour" aria-label="Guided tour" hidden><div aria-live="polite"><p class="count"></p><h2></h2><p class="say"></p></div><div class="row"><button class="quit">End tour</button><button class="back">Back</button><button class="next">Next</button></div></section>
 <nav aria-label="Views">
   <div class="group" role="group" aria-label="How to look">
     <button data-view="orbit" aria-pressed="true">Look from above</button>
@@ -26,12 +32,14 @@
   <label class="pick">Go to <select id="places"><option value="">a building</option></select></label>
   <label class="pick">Old photo view <select id="photos"><option value="">choose one</option><option value="48">About 1948, from the east</option><option value="55">About 1955, from the southwest</option><option value="67">1967, from the southeast</option></select></label>
   <label class="tick"><input type="checkbox" id="evidence"> Show what is a guess</label>
+  <label class="tick"><input type="checkbox" id="sound"> Sound</label>
 </nav>
+</div>
 <div id="legend" hidden>
   <h2>How sure are we?</h2>
   <ul><li><i class="doc"></i>Seen in a photo</li><li><i class="part"></i>Partly seen, or estimated</li><li><i class="guess"></i>A guess</li></ul>
   <label class="tick"><input type="checkbox" id="hideguess"> Hide the guesses</label>
-  <p>This shows shape and position. Most paint colours are guesses everywhere. The ground is painted by eye from the 1948 photo.</p>
+  <p>This shows shape and position. Most paint colours are guesses everywhere. The ground is painted by eye from the 1948 photo. Most of the far fields and tree lines are guesses.</p>
 </div>
 <aside id="card" hidden aria-live="polite"></aside>
 <div id="tag" hidden></div>
@@ -43,5 +51,5 @@
 addEventListener('error', () => { const e = document.getElementById('load'); if (e) e.textContent = 'The scene could not start. Reload the page to try again.'; });
 addEventListener('unhandledrejection', () => dispatchEvent(new Event('error')));
 </script>
-<script type="module" src="app.js?v=ef1107484c"></script>
+<script type="module" src="app.js?v=b500e92da0"></script>
 </body></html>
