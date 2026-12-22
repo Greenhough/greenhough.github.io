@@ -1,0 +1,817 @@
+---
+// A Christmas present: a year of New York Times Games, given as a word game.
+//
+// Sort sixteen words into four groups. Once they are sorted, the first letters
+// of the words, read row by row, are the present: YOUR GIFT NYT GAMES.
+//
+// There are two of it. The one most people get is a 3D scene, in
+// src/scripts/unwrap/. The flat one below it is the same puzzle in HTML, for
+// anyone who asks for less motion or has no WebGL. Add ?flat to see it.
+//
+// Unlisted on purpose. Nothing links here, it is noindexed, and it is left out
+// of sitemap.xml. It does not use Base.astro, because the nav and footer would
+// give her somewhere to go before she has opened it.
+import BaseHead from '../components/BaseHead.astro';
+
+// The personal bits.
+const TO = 'Öykü';
+const FROM = 'Evan';
+
+// The order of the groups, and of the words in them, is what spells the message.
+const GROUPS = [
+  { name: 'Colours', words: ['Yellow', 'Orange', 'Umber', 'Red'] },
+  { name: 'On the Christmas tree', words: ['Garland', 'Icicle', 'Fairy lights', 'Tinsel'] },
+  { name: 'In the baking cupboard', words: ['Nutmeg', 'Yeast', 'Toffee', 'Ginger'] },
+  { name: 'Words before "Day"', words: ['Arbor', 'May', 'Earth', 'Snow'] },
+];
+const MESSAGE = [['YOUR', 'GIFT'], ['NYT', 'GAMES']];
+
+const initials = GROUPS.flatMap((g) => g.words.map((w) => w[0])).join('');
+if (initials !== MESSAGE.flat().join('')) {
+  throw new Error(`unwrap: the words spell ${initials}, not the message`);
+}
+
+// Where each word starts on the board, as [group, word], left to right.
+const START = [
+  [0, 1], [3, 3], [2, 0], [1, 0],
+  [1, 3], [3, 2], [0, 2], [2, 3],
+  [2, 1], [1, 1], [3, 0], [0, 3],
+  [3, 1], [2, 2], [0, 0], [1, 2],
+];
+const tiles = START.map(([group, index], at) => ({
+  group,
+  index,
+  word: GROUPS[group].words[index],
+  col: at % 4,
+  row: Math.floor(at / 4),
+}));
+
+const heading = `Merry Christmas ${TO}!`;
+// She is fluent in Turkish. Merry Christmas, then the traditional new year's wish.
+const NOEL = 'Mutlu Noeller!';
+const NEW_YEAR = 'Yeni yılın kutlu olsun!';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead
+      title="A puzzle for you"
+      ogTitle="A puzzle for you"
+      description="Sixteen words, four groups, and something at the end."
+      path="/unwrap"
+      robots="noindex, nofollow"
+      image="/assets/unwrap-og.jpg"
+    />
+    <meta name="theme-color" content="#0A2B2C" />
+  </head>
+  <body>
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <main class="gift" data-stage="wrapped">
+      <script is:inline>
+        // Decided before the first paint, so the flat page never flashes up first.
+        (() => {
+          const flat = new URLSearchParams(location.search).has('flat');
+          const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          const gl = !flat && !still && document.createElement('canvas').getContext('webgl2');
+          if (gl) document.documentElement.classList.add('three');
+        })();
+      </script>
+      <button type="button" class="mute" aria-pressed="false" hidden>Sound on</button>
+      <h1>{heading}</h1>
+      <p class="say" aria-live="polite">This one is for you. Pull the ribbon.</p>
+
+      <div class="stage">
+        <div class="board" inert>
+          {
+            GROUPS.map((g, i) => (
+              <div class={`band g${i}`} data-band={i} style="--r:0">
+                <span>{g.name}</span>
+              </div>
+            ))
+          }
+          {
+            tiles.map((t) => (
+              <button
+                type="button"
+                class="tile"
+                aria-pressed="false"
+                aria-label={t.word}
+                data-group={t.group}
+                data-index={t.index}
+                data-word={t.word}
+                style={`--c:${t.col};--r:${t.row}`}
+              >
+                <span class="word">
+                  {
+                    t.word.split(' ').map((part, i) =>
+                      i === 0 ? <span><b>{part[0]}</b><i>{part.slice(1)}</i></span> : <span><i>{part}</i></span>,
+                    )
+                  }
+                </span>
+              </button>
+            ))
+          }
+        </div>
+
+        <div class="paper" aria-hidden="true">
+          <svg width="0" height="0">
+            <defs>
+              <pattern id="print" width="92" height="92" patternUnits="userSpaceOnUse">
+                <text x="8" y="34" transform="rotate(-14 8 34)">W</text>
+                <text x="56" y="30" transform="rotate(12 56 30)">O</text>
+                <text x="16" y="80" transform="rotate(10 16 80)">R</text>
+                <text x="60" y="78" transform="rotate(-9 60 78)">D</text>
+              </pattern>
+            </defs>
+          </svg>
+          {[0, 1, 2, 3].map((q) => (
+            <svg class={`fold q${q}`}>
+              <rect width="100%" height="100%" class="stock" />
+              <rect width="100%" height="100%" fill="url(#print)" />
+            </svg>
+          ))}
+          <div class="ribbon down"></div>
+          <div class="ribbon across"></div>
+        </div>
+        <button type="button" class="bow" aria-label="Pull the ribbon">
+          <svg viewBox="0 0 200 150" aria-hidden="true">
+            <path class="tail" d="M92 78 58 142l24-8 12 14 14-62z" />
+            <path class="tail" d="M108 78l34 64-24-8-12 14-14-62z" />
+            <path class="loop" d="M100 72C70 18 14 8 10 44s50 54 90 28z" />
+            <path class="loop" d="M100 72c30-54 86-64 90-28s-50 54-90 28z" />
+            <path class="inner" d="M88 66C68 38 36 28 34 46s28 28 54 20z" />
+            <path class="inner" d="M112 66c20-28 52-38 54-20s-28 28-54 20z" />
+            <rect class="knot" x="82" y="54" width="36" height="36" rx="11" />
+          </svg>
+        </button>
+
+        <div class="present" hidden>
+          <p class="lockup" aria-label={MESSAGE.map((l) => l.join(' ')).join(', ')}>
+            {
+              MESSAGE.map((line) => (
+                <span class="line" aria-hidden="true">
+                  {line.map((word) => (
+                    <span class="w">{[...word].map((ch) => <span class="l">{ch}</span>)}</span>
+                  ))}
+                </span>
+              ))
+            }
+          </p>
+          <div class="note" tabindex="-1">
+            <p>
+              You have a year of New York Times Games: the Crossword, Spelling Bee, Connections,
+              Wordle, and the rest.
+            </p>
+            <p>Your gift email has the code that starts it.</p>
+            <p class="wish" lang="tr"><span class="noel">{NOEL}</span> {NEW_YEAR}</p>
+            <p>Love, {FROM}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls" inert>
+        <button type="button" data-do="shuffle">Shuffle</button>
+        <button type="button" data-do="hint">Hint</button>
+        <button type="button" data-do="check" class="main" disabled>Check</button>
+      </div>
+      <button type="button" class="main open" hidden>Open your present</button>
+
+      <noscript><p class="say">The puzzle needs JavaScript turned on.</p></noscript>
+    </main>
+
+    <script>
+      import { createSound } from '../scripts/unwrap/sound';
+      import type { Rect } from '../scripts/unwrap/scene';
+
+      const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+      const all = <T extends HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
+
+      const gift = $('.gift');
+      const say = $('.say');
+      const board = $('.board');
+      const controls = $('.controls');
+      const openButton = $<HTMLButtonElement>('.open');
+      const check = $<HTMLButtonElement>('[data-do="check"]');
+      const tiles = all<HTMLButtonElement>('.tile');
+      const bands = all('.band');
+
+      const root = document.documentElement;
+      const sound = createSound();
+      type View = Awaited<ReturnType<typeof import('../scripts/unwrap/scene')['createScene']>>;
+      let view: View | null = null;
+
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, calm ? Math.min(ms, 150) : ms));
+
+      const groupOf = (t: HTMLElement) => Number(t.dataset.group);
+      const place = (t: HTMLElement, row: number, col: number) => {
+        t.style.setProperty('--r', String(row));
+        t.style.setProperty('--c', String(col));
+      };
+
+      const solved: number[] = [];
+      const named = new Set<number>();
+      const tried = new Set<string>();
+      let picked: HTMLButtonElement[] = [];
+      let busy = false;
+
+      const loose = () => tiles.filter((t) => !solved.includes(groupOf(t)));
+
+      function setPicked(next: HTMLButtonElement[]) {
+        picked = next;
+        tiles.forEach((t, i) => {
+          t.setAttribute('aria-pressed', String(picked.includes(t)));
+          view?.pick(i, picked.includes(t));
+        });
+        check.disabled = picked.length !== 4;
+      }
+
+      // ---------- the 3D scene ----------
+
+      const spots = () =>
+        tiles.map((t) => ({
+          row: Number(t.style.getPropertyValue('--r')),
+          col: Number(t.style.getPropertyValue('--c')),
+        }));
+
+      // The real buttons lie, unseen, over the things drawn in the scene. They take
+      // the taps, the keyboard focus, and the screen reader.
+      function cover(el: HTMLElement, r: Rect) {
+        for (const k of ['x', 'y', 'w', 'h'] as const) el.style.setProperty(`--${k}px`, `${r[k]}px`);
+      }
+
+      async function build() {
+        if (!root.classList.contains('three')) return;
+        try {
+          const { createScene } = await import('../scripts/unwrap/scene');
+          view = await createScene({
+            canvas: $<HTMLCanvasElement>('#scene'),
+            sound,
+            blocks: tiles.map((t) => ({
+              word: t.dataset.word!,
+              group: groupOf(t),
+              order: groupOf(t) * 4 + Number(t.dataset.index),
+            })),
+            groupNames: bands.map((b) => b.textContent!.trim()),
+            message: all('.w').map((w) => w.textContent!.trim()),
+            greeting: $('h1').textContent!.trim().split(' '),
+            farewell: $('.noel').textContent!,
+          });
+        } catch (error) {
+          console.error(error);
+          root.classList.remove('three');
+          return;
+        }
+        view.onSettle = () => {
+          cover($('.bow'), view!.giftRect());
+          view!.tileRects().forEach((r, i) => cover(tiles[i], r));
+        };
+        root.classList.add('ready');
+        mute.hidden = false;
+        view.arrive();
+      }
+
+      const mute = $<HTMLButtonElement>('.mute');
+      mute.addEventListener('click', () => {
+        const off = mute.getAttribute('aria-pressed') !== 'true';
+        mute.setAttribute('aria-pressed', String(off));
+        mute.textContent = off ? 'Sound off' : 'Sound on';
+        sound.mute(off);
+      });
+
+      // ---------- unwrapping ----------
+
+      const bow = $('.bow');
+      let grip: { x: number; y: number; far: number } | null = null;
+      let pulled = 0;
+
+      async function unwrap(from = 0) {
+        if (gift.dataset.stage !== 'wrapped') return;
+        gift.dataset.stage = 'opening';
+        sound.wake();
+        say.textContent = '';
+        if (view) await view.open(from, spots());
+        else await wait(1250);
+        gift.dataset.stage = 'puzzle';
+        board.inert = false;
+        controls.inert = false;
+        say.textContent = 'Find four groups of four words.';
+        tiles[0].focus({ preventScroll: true });
+      }
+
+      bow.addEventListener('pointerdown', (e) => {
+        if (!view || gift.dataset.stage !== 'wrapped') return;
+        grip = { x: e.clientX, y: e.clientY, far: 0 };
+        pulled = 0;
+        bow.setPointerCapture(e.pointerId);
+        view.grab();
+      });
+      bow.addEventListener('pointermove', (e) => {
+        if (!view || !grip) return;
+        const d = Math.hypot(e.clientX - grip.x, e.clientY - grip.y);
+        grip.far = Math.max(grip.far, d);
+        pulled = Math.min(1, d / Math.min(190, innerHeight * 0.22));
+        view.pull(pulled);
+        if (pulled === 1) {
+          grip = null;
+          unwrap(1);
+        }
+      });
+      const release = () => {
+        if (!view || !grip) return;
+        const { far } = grip;
+        grip = null;
+        if (far < 8 || pulled > 0.55) unwrap(pulled);
+        else view.letGo(pulled);
+      };
+      bow.addEventListener('pointerup', release);
+      bow.addEventListener('pointercancel', release);
+      // A key press has no pointer behind it, and the flat page has no ribbon to drag.
+      bow.addEventListener('click', (e) => {
+        if (!view || e.detail === 0) unwrap();
+      });
+
+      // ---------- the puzzle ----------
+
+      for (const t of tiles) {
+        t.addEventListener('click', () => {
+          if (busy || solved.includes(groupOf(t))) return;
+          if (picked.includes(t)) setPicked(picked.filter((p) => p !== t));
+          else if (picked.length < 4) setPicked([...picked, t]);
+        });
+        t.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && view?.hover(tiles.indexOf(t), true));
+        t.addEventListener('pointerleave', () => view?.hover(tiles.indexOf(t), false));
+      }
+
+      // Lays the unsolved tiles out under the solved rows, in the order given.
+      function layLoose(order: HTMLElement[]) {
+        order.forEach((t, i) => place(t, solved.length + Math.floor(i / 4), i % 4));
+      }
+
+      const inReadingOrder = (list: HTMLElement[]) => {
+        const at = (t: HTMLElement) =>
+          Number(t.style.getPropertyValue('--r')) * 4 + Number(t.style.getPropertyValue('--c'));
+        return [...list].sort((a, b) => at(a) - at(b));
+      };
+
+      async function solve(group: number) {
+        busy = true;
+        setPicked([]);
+        const row = solved.length;
+        const rest = inReadingOrder(loose().filter((t) => groupOf(t) !== group));
+        solved.push(group);
+        for (const t of tiles.filter((t) => groupOf(t) === group)) {
+          place(t, row, Number(t.dataset.index));
+          t.classList.add('done');
+          t.disabled = true;
+        }
+        layLoose(rest);
+        bands[group].style.setProperty('--r', String(row));
+        if (view) {
+          await view.layout(spots());
+          await view.solve(group, row, solved.length);
+          view.settle();
+        } else await wait(420);
+        bands[group].classList.add('on');
+        busy = false;
+        if (solved.length === 4) finish();
+      }
+
+      async function submit() {
+        if (busy || picked.length !== 4) return;
+        const counts = [0, 0, 0, 0];
+        for (const t of picked) counts[groupOf(t)]++;
+        const best = Math.max(...counts);
+
+        if (best === 4) {
+          const group = counts.indexOf(4);
+          const left = 3 - solved.length;
+          say.textContent = left
+            ? `Yes. ${['', 'One group', 'Two groups', 'Three groups'][left]} to go.`
+            : 'That is all four.';
+          await solve(group);
+          return;
+        }
+
+        const key = picked.map((t) => tiles.indexOf(t)).sort((a, b) => a - b).join();
+        say.textContent = tried.has(key)
+          ? 'You tried those four already.'
+          : best === 3
+            ? 'So close. One is in the wrong group.'
+            : 'Those four do not go together.';
+        tried.add(key);
+        if (view) view.miss(picked.map((t) => tiles.indexOf(t)));
+        else if (!calm) {
+          for (const t of picked) {
+            t.animate(
+              { transform: ['none', 'translateX(-6px)', 'translateX(6px)', 'translateX(-4px)', 'none'] },
+              { duration: 320 },
+            );
+          }
+        }
+      }
+
+      // Names one group at a time. Once every group left has been named, a hint
+      // solves one, so nobody can get stuck outside their own present.
+      async function hint() {
+        if (busy) return;
+        const left = [0, 1, 2, 3].filter((g) => !solved.includes(g));
+        const next = left.find((g) => !named.has(g));
+        if (next !== undefined) {
+          named.add(next);
+          say.textContent = `One group is: ${bands[next].textContent!.trim()}.`;
+        } else if (left.length) {
+          say.textContent = 'Here is one for free.';
+          await solve(left[0]);
+        }
+      }
+
+      async function shuffle() {
+        if (busy) return;
+        busy = true;
+        const order = loose();
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [order[i], order[j]] = [order[j], order[i]];
+        }
+        layLoose(order);
+        if (view) {
+          await view.layout(spots());
+          view.settle();
+        }
+        busy = false;
+      }
+
+      controls.addEventListener('click', (e) => {
+        const what = (e.target as HTMLElement).closest('button')?.dataset.do;
+        if (what === 'check') submit();
+        if (what === 'hint') hint();
+        if (what === 'shuffle') shuffle();
+      });
+
+      // ---------- the present ----------
+
+      async function finish() {
+        busy = true;
+        controls.hidden = true;
+        await wait(1100);
+        // Put the rows in the order that spells the message, whatever order she found them in.
+        for (const t of tiles) place(t, groupOf(t), Number(t.dataset.index));
+        bands.forEach((b, i) => b.style.setProperty('--r', String(i)));
+        if (view) {
+          await view.reorder([0, 1, 2, 3]);
+          gift.dataset.stage = 'letters';
+          say.textContent = 'There is one more thing hidden in these words.';
+          openButton.textContent = 'Turn them over';
+          openButton.hidden = false;
+          openButton.focus({ preventScroll: true });
+          return;
+        }
+        await wait(650);
+        gift.dataset.stage = 'letters';
+        say.textContent = 'Now read the first letter of each word.';
+        await wait(1600);
+        openButton.hidden = false;
+        openButton.focus({ preventScroll: true });
+      }
+
+      openButton.addEventListener('click', async () => {
+        openButton.hidden = true;
+        if (view) {
+          say.textContent = '';
+          board.inert = true;
+          $('.present').hidden = false;
+          await view.carol($('.note').offsetHeight);
+          gift.dataset.stage = 'open';
+          await wait(700);
+          $('.note').classList.add('on');
+          $('.note').focus({ preventScroll: true });
+          return;
+        }
+        const from = [...tiles]
+          .sort((a, b) => groupOf(a) - groupOf(b) || Number(a.dataset.index) - Number(b.dataset.index))
+          .map((t) => t.querySelector('b')!.getBoundingClientRect());
+
+        const present = $('.present');
+        present.hidden = false;
+        gift.dataset.stage = 'open';
+        board.inert = true;
+        say.textContent = '';
+
+        // Each letter flies from its tile to its place in the message.
+        const letters = all('.l');
+        if (!calm) {
+          letters.forEach((l, i) => {
+            const to = l.getBoundingClientRect();
+            const dx = from[i].left + from[i].width / 2 - (to.left + to.width / 2);
+            const dy = from[i].top + from[i].height / 2 - (to.top + to.height / 2);
+            l.animate(
+              [
+                { transform: `translate(${dx}px, ${dy}px) scale(${from[i].height / to.height})` },
+                { transform: 'none' },
+              ],
+              { duration: 900, delay: i * 45, easing: 'cubic-bezier(.3,1.25,.4,1)', fill: 'backwards' },
+            );
+          });
+          setTimeout(scraps, 1300);
+        }
+        await wait(1500);
+        const note = $('.note');
+        note.classList.add('on');
+        note.focus({ preventScroll: true });
+      });
+
+      // Bits of the wrapping paper, thrown once.
+      function scraps() {
+        const colours = ['#C8283F', '#F6C445', '#F4F7F2', '#A9D3EA', '#F3B4C0'];
+        const origin = $('.lockup').getBoundingClientRect();
+        for (let i = 0; i < 46; i++) {
+          const s = document.createElement('div');
+          const size = 7 + Math.random() * 9;
+          s.style.cssText =
+            `position:fixed;pointer-events:none;z-index:5;width:${size}px;height:${size * 1.4}px;` +
+            `left:${origin.left + Math.random() * origin.width}px;top:${origin.top + origin.height / 2}px;` +
+            `background:${colours[i % colours.length]}`;
+          document.body.append(s);
+          const x = (Math.random() - 0.5) * 420;
+          const up = -(90 + Math.random() * 220);
+          const spin = (Math.random() - 0.5) * 900;
+          s.animate(
+            [
+              { transform: 'none', easing: 'cubic-bezier(.1,.7,.4,1)' },
+              { transform: `translate(${x * 0.7}px, ${up}px) rotate(${spin * 0.5}deg)`, offset: 0.35, easing: 'cubic-bezier(.5,0,.9,.6)' },
+              { transform: `translate(${x}px, ${innerHeight}px) rotate(${spin}deg)` },
+            ],
+            { duration: 2300 + Math.random() * 1300 },
+          ).onfinish = () => s.remove();
+        }
+      }
+
+      build();
+    </script>
+  </body>
+</html>
+
+<style>
+  body {
+    --pine: #12493A;
+    --snow: #F4F7F2;
+    --night: #0B2A21;
+    --berry: #C8283F;
+    --gold: #F6C445;
+    background: var(--pine);
+    color: var(--snow);
+  }
+
+  .gift {
+    --h: clamp(72px, 21vw, 100px);
+    --gap: 8px;
+    --tile: calc((100% - 3 * var(--gap)) / 4);
+    min-height: 100svh;
+    max-width: 592px;
+    margin: 0 auto;
+    padding: 24px 16px 32px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: 'Archivo', system-ui, sans-serif;
+    font-weight: 800;
+    font-size: clamp(32px, 9vw, 52px);
+    line-height: 1.05;
+    letter-spacing: -.02em;
+    text-wrap: balance;
+  }
+  .say {
+    margin: 12px 0 24px;
+    min-height: 1.45em;
+    font-size: clamp(15px, 4.5vw, 18px);
+    line-height: 1.45;
+  }
+
+  .stage { position: relative; height: calc(4 * var(--h) + 3 * var(--gap)); }
+  .board { position: absolute; inset: 0; transition: opacity .35s; }
+
+  /* ---------- tiles ---------- */
+  .tile {
+    position: absolute;
+    left: calc(var(--c) * (var(--tile) + var(--gap)));
+    top: calc(var(--r) * (var(--h) + var(--gap)));
+    width: var(--tile);
+    height: var(--h);
+    padding: 2px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--snow);
+    color: var(--night);
+    font: 800 clamp(10.5px, 3.35vw, 18px)/1.12 'Archivo', system-ui, sans-serif;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: left .5s cubic-bezier(.3,.9,.3,1), top .5s cubic-bezier(.3,.9,.3,1),
+      background-color .15s, color .15s, padding .3s;
+  }
+  .tile[aria-pressed='true'] { background: var(--night); color: var(--snow); }
+  .tile.done { background: transparent; color: var(--night); padding-bottom: 28px; cursor: default; }
+  /* One line per word, never broken inside one: a lone first letter gives the ending away. */
+  .word span { display: block; white-space: nowrap; }
+  .word b { font-weight: inherit; }
+  .word i { font-style: normal; transition: opacity .6s; }
+  .word b { display: inline-block; transition: transform .6s; }
+
+  .band {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(var(--r) * (var(--h) + var(--gap)));
+    height: var(--h);
+    border-radius: 6px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 11px;
+    color: var(--night);
+    font-size: 15px;
+    font-weight: 600;
+    opacity: 0;
+    transition: opacity .3s, top .5s cubic-bezier(.3,.9,.3,1);
+  }
+  .band.on { opacity: 1; }
+  .band span { transition: opacity .4s; }
+  .g0 { background: #F5A452; }
+  .g1 { background: #A9D3EA; }
+  .g2 { background: #F3B4C0; }
+  .g3 { background: #F3DC7A; }
+
+  /* The words step back and leave their first letters standing. */
+  [data-stage='letters'] .word i,
+  [data-stage='open'] .word i { opacity: .3; }
+  [data-stage='letters'] .tile.done { padding-bottom: 2px; }
+  [data-stage='letters'] .word b { transform: translateX(-.22em) scale(1.55); }
+  [data-stage='letters'] .band span { opacity: 0; }
+  [data-stage='open'] .board { opacity: 0; }
+
+  /* ---------- wrapping ---------- */
+  .paper { position: absolute; inset: -10px; pointer-events: none; }
+  .fold { position: absolute; width: 50.2%; height: 50.2%; transition: transform 1s cubic-bezier(.5,0,.8,.5), opacity .35s .65s; }
+  .q0 { left: 0; top: 0; }
+  .q1 { right: 0; top: 0; }
+  .q2 { left: 0; bottom: 0; }
+  .q3 { right: 0; bottom: 0; }
+  .stock { fill: var(--berry); }
+  pattern text { font: 800 25px 'Archivo', system-ui, sans-serif; fill: #DF5568; }
+  .ribbon { position: absolute; background: var(--gold); transition: transform .5s cubic-bezier(.6,0,.9,.4); }
+  .down { left: calc(50% - 17px); width: 34px; top: 0; bottom: 0; }
+  .across { top: calc(50% - 17px); height: 34px; left: 0; right: 0; }
+
+  .bow {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: clamp(170px, 48vw, 230px);
+    transform: translate(-50%, -48%);
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    transition: transform .45s cubic-bezier(.5,-.4,.8,.5), opacity .2s .28s;
+  }
+  .bow svg { overflow: visible; transition: transform .25s; }
+  .bow:hover svg { transform: scale(1.05) rotate(-2deg); }
+  .bow:active svg { transform: scale(.95); }
+  .loop, .knot { fill: var(--gold); stroke: #C9962A; stroke-width: 2.5; }
+  .tail { fill: #E9B32F; stroke: #C9962A; stroke-width: 2.5; stroke-linejoin: round; }
+  .inner { fill: #C9962A; }
+
+  .gift:not([data-stage='wrapped']) .bow { transform: translate(-50%, 40%) scale(.5) rotate(24deg); opacity: 0; pointer-events: none; }
+  .gift:not([data-stage='wrapped']) .down { transform: scaleY(0); transform-origin: bottom; }
+  .gift:not([data-stage='wrapped']) .across { transform: scaleX(0); transform-origin: right; }
+  .gift:not([data-stage='wrapped']) .fold { opacity: 0; transition-delay: .25s, .85s; }
+  .gift:not([data-stage='wrapped']) .q0 { transform: translate(-40%, -50%) rotate(-24deg); }
+  .gift:not([data-stage='wrapped']) .q1 { transform: translate(40%, -50%) rotate(24deg); }
+  .gift:not([data-stage='wrapped']) .q2 { transform: translate(-40%, 60%) rotate(20deg); }
+  .gift:not([data-stage='wrapped']) .q3 { transform: translate(40%, 60%) rotate(-20deg); }
+  .gift:not([data-stage='wrapped']):not([data-stage='opening']) :is(.paper, .bow) { display: none; }
+
+  /* ---------- buttons ---------- */
+  .controls { display: flex; justify-content: center; gap: 10px; margin-top: 24px; transition: opacity .3s; }
+  .controls[inert] { opacity: 0; }
+  .controls button, .open {
+    min-height: 48px;
+    padding: 0 22px;
+    border: 2px solid var(--snow);
+    border-radius: 24px;
+    background: transparent;
+    color: var(--snow);
+    font: 700 17px 'Mulish', system-ui, sans-serif;
+    cursor: pointer;
+  }
+  .controls .main:not(:disabled), .open { background: var(--gold); border-color: var(--gold); color: var(--night); }
+  .controls button:disabled { opacity: .5; cursor: default; }
+  .open { align-self: center; margin-top: 24px; }
+  :is(.tile, .bow, .controls button, .open):focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+  .open:focus-visible { outline-color: var(--snow); }
+
+  /* ---------- the present ---------- */
+  .present { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; }
+  .lockup {
+    margin: 0;
+    font: 900 clamp(40px, 13.4vw, 84px)/.98 'Archivo', system-ui, sans-serif;
+    letter-spacing: -.01em;
+    color: var(--gold);
+  }
+  .line { display: flex; justify-content: center; gap: .24em; }
+  .w { display: flex; }
+  .l { display: block; }
+  .note { margin-top: 28px; font-size: 19px; line-height: 1.5; opacity: 0; transition: opacity .7s; outline: none; text-wrap: balance; }
+  .note.on { opacity: 1; }
+  .note p { margin: 0 0 12px; }
+  .wish { font-weight: 700; color: var(--gold); }
+
+  [hidden] { display: none !important; }
+
+  /* ---------- the 3D scene ---------- */
+  #scene { display: none; }
+  .mute { display: none; }
+
+  :global(.three) body { background: #0A2B2C; overflow: hidden; overscroll-behavior: none; }
+  :global(.three) #scene { display: block; position: fixed; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s; }
+  :global(.three.ready) #scene { opacity: 1; }
+  :global(.three) .gift { position: fixed; inset: 0; max-width: none; min-height: 0; padding: 0; display: block; opacity: 0; transition: opacity .6s .8s; }
+  :global(.three.ready) .gift { opacity: 1; }
+  :global(.three) .gift::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse 85% 75% at 50% 52%, transparent 55%, rgba(2, 14, 22, .55));
+  }
+
+  :global(.three) h1,
+  :global(.three) .lockup,
+  :global(.three) .noel,
+  :global(.three) .band {
+    position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  :global(.three) .paper { display: none; }
+  :global(.three) .stage,
+  :global(.three) .board { position: absolute; inset: 0; height: auto; opacity: 1; }
+  :global(.three) :is(.tile, .bow) {
+    position: absolute;
+    left: var(--xpx); top: var(--ypx); width: var(--wpx); height: var(--hpx);
+    padding: 0; background: none; color: transparent; transform: none; transition: none; border-radius: 10px;
+  }
+  :global(.three) .bow { cursor: grab; touch-action: none; }
+  :global(.three) .bow:active { cursor: grabbing; }
+  :global(.three) .bow svg { display: none; }
+  :global(.three) .word { visibility: hidden; }
+
+  :global(.three) .say {
+    position: absolute;
+    left: 20px; right: 20px;
+    top: max(24px, 7.5svh);
+    margin: 0;
+    font-size: clamp(17px, 5vw, 24px);
+    font-weight: 600;
+    text-wrap: balance;
+    text-shadow: 0 1px 14px rgba(4, 26, 28, .7);
+  }
+  :global(.three) [data-stage='wrapped'] .say {
+    top: auto; bottom: max(24px, 5svh); left: 50%; right: auto; transform: translateX(-50%);
+    width: max-content; max-width: calc(100% - 32px); padding: 10px 22px; border-radius: 26px;
+    background: rgba(8, 40, 42, .72); font-size: clamp(16px, 4.4vw, 20px); pointer-events: none;
+  }
+  :global(.three) :is(.controls, .open) { position: absolute; bottom: max(22px, 4.5svh); margin: 0; }
+  :global(.three) .controls { left: 0; right: 0; }
+  :global(.three) .open { left: 50%; transform: translateX(-50%); white-space: nowrap; }
+  :global(.three) .controls button:not(.main:not(:disabled)) { background: rgba(8, 40, 42, .72); }
+  :global(.three) .controls button:disabled { opacity: 1; color: rgba(244, 247, 242, .5); border-color: rgba(244, 247, 242, .4); }
+
+  :global(.three) .present { inset: auto 0 0; display: block; padding: 0 24px max(24px, 4svh); }
+  :global(.three) .present::before {
+    content: ''; position: absolute; inset: -70px 0 0; opacity: 0; transition: opacity 1.2s;
+    background: linear-gradient(transparent, rgba(6, 34, 36, .82) 38%, rgba(6, 34, 36, .92));
+  }
+  :global(.three) [data-stage='open'] .present::before { opacity: 1; }
+  :global(.three) .note { position: relative; max-width: 540px; margin: 0 auto; font-size: clamp(17px, 4.6vw, 20px); }
+  :global(.three) .note p:last-child { margin: 0; }
+  @media (max-height: 480px) {
+    :global(.three) .note { max-width: 680px; font-size: 15px; line-height: 1.4; }
+    :global(.three) .note p { margin-bottom: 5px; }
+    :global(.three) .present { padding-bottom: 14px; }
+  }
+
+  :global(.three) .mute {
+    display: block; position: absolute; z-index: 2;
+    top: max(10px, env(safe-area-inset-top)); right: 10px;
+    min-height: 40px; padding: 0 12px; border: 0; border-radius: 20px;
+    background: none; color: rgba(244, 247, 242, .8);
+    font: 600 14px 'Mulish', system-ui, sans-serif; cursor: pointer;
+  }
+  .mute:focus-visible { outline: 3px solid var(--gold); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gift *, .gift { transition-duration: .01s !important; transition-delay: 0s !important; }
+  }
+</style>
