@@ -7,17 +7,17 @@
 <meta name="description" content="A draft 3D model of the village of Beaumont, Alberta, about 1948. Walk the streets and click on buildings.">
 <meta property="og:type" content="website"><meta property="og:title" content="Beaumont about 1948"><meta property="og:description" content="A draft 3D model of the village of Beaumont, Alberta, about 1948. Walk the streets and click on buildings."><meta property="og:url" content="https://evangreenhough.com/beaumont-1948/"><meta property="og:image" content="https://evangreenhough.com/beaumont-1948/preview.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=cb2a50b03c">
-<link rel="modulepreload" href="app.js?v=cb2a50b03c">
-<link rel="modulepreload" href="shared.js?v=cb2a50b03c">
+<link rel="stylesheet" href="style.css?v=c3924f5c33">
+<link rel="modulepreload" href="app.js?v=c3924f5c33">
+<link rel="modulepreload" href="shared.js?v=c3924f5c33">
 <style>footer a{color:inherit;pointer-events:auto}</style>
-<link rel="preload" href="terrain.json?v=cb2a50b03c" as="fetch" crossorigin>
+<link rel="preload" href="terrain.json?v=c3924f5c33" as="fetch" crossorigin>
 <link rel="preload" href="photo-1948.jpg" as="image" fetchpriority="high">
 <script>
 // two helpers start on the heavy work at once, on spare processor cores. See js/work.js.
 helpers = {};
 for (const job of ['shapes', 'ground']) helpers[job] = new Promise(done => {
-  try { const w = new Worker('worker.js?v=cb2a50b03c', { type: 'module' }); w.onmessage = e => { done(e.data); w.terminate(); }; w.onerror = e => { e.preventDefault(); done(null); }; w.postMessage({ job, terrain: new URL('terrain.json?v=cb2a50b03c', location).href }); } catch { done(null); }
+  try { const w = new Worker('worker.js?v=c3924f5c33', { type: 'module' }); w.onmessage = e => { done(e.data); w.terminate(); }; w.onerror = e => { e.preventDefault(); done(null); }; w.postMessage({ job, terrain: new URL('terrain.json?v=c3924f5c33', location).href }); } catch { done(null); }
 });
 </script>
 </head>
@@ -39,6 +39,7 @@ for (const job of ['shapes', 'ground']) helpers[job] = new Promise(done => {
     <button data-view="walk" aria-pressed="false">Walk the streets</button>
   </div>
   <label class="pick">Go to <select id="places"><option value="">a building</option></select></label>
+  <label class="tick"><input type="checkbox" id="lamp"> 1948 photo</label>
   <label class="pick">Old photo view <select id="photos"><option value="">choose one</option><option value="48">About 1948, from the east</option><option value="55">About 1955, from the southwest</option><option value="67">1967, from the southeast</option></select></label>
   <label class="tick"><input type="checkbox" id="evidence"> Show what is a guess</label>
   <label class="tick"><input type="checkbox" id="sound"> Sound</label>
@@ -60,5 +61,5 @@ for (const job of ['shapes', 'ground']) helpers[job] = new Promise(done => {
 addEventListener('error', () => { const e = document.querySelector('#load p'); if (e) e.textContent = 'The scene could not start. Reload the page to try again.'; });
 addEventListener('unhandledrejection', () => dispatchEvent(new Event('error')));
 </script>
-<script type="module" src="app.js?v=cb2a50b03c"></script>
+<script type="module" src="app.js?v=c3924f5c33"></script>
 </body></html>
