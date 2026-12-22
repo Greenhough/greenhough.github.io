@@ -47,9 +47,8 @@ const tiles = START.map(([group, index], at) => ({
 }));
 
 const heading = `Merry Christmas ${TO}!`;
-// She is fluent in Turkish. Merry Christmas, then the traditional new year's wish.
+// She is fluent in Turkish: Merry Christmas.
 const NOEL = 'Mutlu Noeller!';
-const NEW_YEAR = 'Yeni yılın kutlu olsun!';
 ---
 
 <!doctype html>
@@ -164,7 +163,7 @@ const NEW_YEAR = 'Yeni yılın kutlu olsun!';
               Wordle, and the rest.
             </p>
             <p>Your gift email has the code that starts it.</p>
-            <p class="wish" lang="tr"><span class="noel">{NOEL}</span> {NEW_YEAR}</p>
+            <p class="noel" lang="tr">{NOEL}</p>
             <p>Love, {FROM}</p>
           </div>
         </div>
@@ -730,7 +729,7 @@ const NEW_YEAR = 'Yeni yılın kutlu olsun!';
   .note { margin-top: 28px; font-size: 19px; line-height: 1.5; opacity: 0; transition: opacity .7s; outline: none; text-wrap: balance; }
   .note.on { opacity: 1; }
   .note p { margin: 0 0 12px; }
-  .wish { font-weight: 700; color: var(--gold); }
+  .noel { font-weight: 700; color: var(--gold); }
 
   [hidden] { display: none !important; }
 
