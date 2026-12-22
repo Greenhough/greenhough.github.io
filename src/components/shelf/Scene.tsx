@@ -16,6 +16,7 @@ import { Atmosphere, Laptop, SCREEN_CENTRE, SCREEN_NORMAL, SCREEN_UP } from './A
 import { boxTile } from './bakedLight';
 import { easeFor, isFrozen, roomTime } from './clock';
 import { applyOrbit, useOrbit } from './useOrbit';
+import type { OnPoint } from './pointing';
 import type {
   ShelfBoardGame,
   ShelfPin,
@@ -36,16 +37,15 @@ interface Props {
   /** A phone gets the smaller room atlas. */
   phone: boolean;
   onFocus: (slug: string) => void;
-  onPreview: (slug: string) => void;
   onInspect: (slug: string) => void;
   onOpenPost: (slug: string) => void;
-  onHover: (hovering: boolean) => void;
+  /** The mouse came onto, or left, something that can be clicked. */
+  onPoint: OnPoint;
   records: ShelfRecord[];
   recordIndex: number;
   boardGames: ShelfBoardGame[];
   pins: ShelfPin[];
   onOpenPin: (pin: ShelfPin) => void;
-  onPointPin: (pin: ShelfPin | null) => void;
   onVisitConsole: () => void;
   onFlipRecord: () => void;
   onTogglePlay: () => void;
@@ -251,16 +251,14 @@ export function Scene({
   textureSize,
   phone,
   onFocus,
-  onPreview,
   onInspect,
   onOpenPost,
-  onHover,
+  onPoint,
   records,
   recordIndex,
   boardGames,
   pins,
   onOpenPin,
-  onPointPin,
   onVisitConsole,
   onFlipRecord,
   onTogglePlay,
@@ -440,18 +438,18 @@ export function Scene({
         shadow-normalBias={0.02}
       />
 
-      <ShelfModel phone={phone} onBust={place === 'shelf' ? onBust : undefined} onHover={onHover} />
+      <ShelfModel phone={phone} onBust={place === 'shelf' ? onBust : undefined} onPoint={onPoint} />
 
       {/* The view through the window, the glow of the lamps and the dust in
           it: the parts of the room that are drawn live. */}
       <Atmosphere phone={phone} />
 
       {/* The Laptop's screen: an editor, and at the Laptop View, Bones in it. */}
-      <Laptop active={place === 'laptop'} phone={phone} onVisit={onVisitLaptop} onHover={onHover} />
+      <Laptop active={place === 'laptop'} phone={phone} onVisit={onVisitLaptop} onPoint={onPoint} />
 
       {/* Lettered at runtime rather than baked into the room, because a title
           baked into the room atlas is about twenty texels tall. */}
-      <BookStack onOpen={onOpenBooks} onHover={onHover} />
+      <BookStack onOpen={onOpenBooks} onPoint={onPoint} />
 
       {/* A Claude sticker on the Pinboard. */}
       <Sticker />
@@ -461,7 +459,7 @@ export function Scene({
         pins={pins}
         active={place === 'shelf' && state === 'browsing'}
         onOpen={onOpenPin}
-        onPoint={onPointPin}
+        onPoint={onPoint}
       />
 
       {/* The clock over the Pinboard: its face and its hands, at the
@@ -469,7 +467,7 @@ export function Scene({
       <WallClock />
 
       {/* The desk lamp's switch. The lamp is baked; this is what is clicked. */}
-      <DeskLamp onHover={onHover} />
+      <DeskLamp onPoint={onPoint} />
 
       {/* The Console's live parts: the paintings over it, the record that is
           out of its sleeve row, and the names on the Board games. */}
@@ -482,7 +480,7 @@ export function Scene({
         onFlip={onFlipRecord}
         onTogglePlay={onTogglePlay}
         onOpenGames={onOpenGames}
-        onHover={onHover}
+        onPoint={onPoint}
       />
 
       {/* The latest Post, lying on the Desk. The one kind of content the Shelf
@@ -492,7 +490,7 @@ export function Scene({
           post={post}
           active={place === 'desk'}
           onOpen={onOpenPost}
-          onHover={onHover}
+          onPoint={onPoint}
         />
       )}
 
@@ -517,8 +515,7 @@ export function Scene({
                 onSelect={() =>
                   project.slug === focusedSlug ? onInspect(project.slug) : onFocus(project.slug)
                 }
-                onHover={onHover}
-                onPreview={() => onPreview(project.slug)}
+                onPoint={onPoint}
               />
             ))}
           </group>

@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import { ensureFonts, loadImage, paintSleeve, sleeveArt, toTexture } from './covers';
 import { easeFor, roomLight } from './clock';
+import { answer, usePointing, type OnPoint, type Thing } from './pointing';
 import type { ShelfBoardGame, ShelfRecord } from './types';
 
 /**
@@ -50,6 +51,8 @@ const GAMES = {
 const IN_BAY = new THREE.Color(0.62, 0.5, 0.39);
 /** A lid, further in and under the console's top: a shade darker than the side. */
 const ON_LID = new THREE.Color(0.52, 0.42, 0.33);
+/** How much the art brightens under the pointer, with the boxes it is on. */
+const ART_LIFT = 2;
 /** Where a box's art is: see the board games schema. */
 const boxArt = (id: string, face: 'lid' | 'side') => `/assets/board-games/room/${id}-${face}.webp`;
 
@@ -59,6 +62,11 @@ const SLEEVE = 0.31;
 const IN_ROW = new THREE.Vector3(CONSOLE.x0 + 0.2, BAY_FLOOR + SLEEVE / 2, Z0 + CONSOLE.depth / 2 + 0.02);
 /** Pulled out and held up in front of the row. */
 const HELD = new THREE.Vector3(CONSOLE.x0 + 0.2, BAY_FLOOR + SLEEVE / 2 + 0.075, Z0 + CONSOLE.depth + 0.14);
+/** Half out of the row, from across the Room, under the pointer. */
+const PEEK = new THREE.Vector3(CONSOLE.x0 + 0.2, BAY_FLOOR + SLEEVE / 2 + 0.03, Z0 + CONSOLE.depth + 0.05);
+const facingRoom = new THREE.Quaternion();
+const peek = new THREE.Vector3();
+const turned = new THREE.Quaternion();
 const SLEEVE_HELD = new THREE.Color(0.95, 0.88, 0.78);
 
 interface Props {
@@ -72,26 +80,28 @@ interface Props {
   onFlip: () => void;
   onTogglePlay: () => void;
   onOpenGames: () => void;
-  onHover: (hovering: boolean) => void;
+  onPoint: OnPoint;
 }
 
 /**
- * Something on the Console that can be clicked: an unseen box round it that
- * warms a little under the pointer. docs/adr/0005 asks for a quiet highlight
- * and no list of controls, and baked furniture cannot move to say so itself.
+ * Something on the Console that can be clicked: an unseen box round it. The
+ * thing inside brightens under the pointer (see CONSOLE_LIFT in ShelfModel);
+ * the box itself never shows.
  */
 function Target({
+  thing,
   position,
   size,
   onClick,
-  onHover,
+  onPoint,
 }: {
+  thing: Thing;
   position: [number, number, number];
   size: [number, number, number];
   onClick: () => void;
-  onHover: (hovering: boolean) => void;
+  onPoint: OnPoint;
 }) {
-  const [over, setOver] = useState(false);
+  const pointing = usePointing(thing, onPoint);
   return (
     <mesh
       position={position}
@@ -99,25 +109,10 @@ function Target({
         e.stopPropagation();
         onClick();
       }}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        setOver(true);
-        onHover(true);
-      }}
-      onPointerOut={() => {
-        setOver(false);
-        onHover(false);
-      }}
+      {...pointing}
     >
       <boxGeometry args={size} />
-      <meshBasicMaterial
-        color="#ffd9a2"
-        transparent
-        opacity={over ? 0.09 : 0}
-        depthWrite={false}
-        blending={THREE.AdditiveBlending}
-        toneMapped={false}
-      />
+      <meshBasicMaterial colorWrite={false} depthWrite={false} />
     </mesh>
   );
 }
@@ -167,7 +162,7 @@ function GameBoxes({ boardGames }: { boardGames: ShelfBoardGame[] }) {
     [maps]
   );
   useEffect(() => () => materials.forEach((m) => m.dispose()), [materials]);
-  useFrame(() => materials.forEach((m) => m.color.copy(m.userData.tint as THREE.Color).multiply(roomLight)));
+  useFrame(() => materials.forEach((m) => m.color.copy(m.userData.tint as THREE.Color).multiply(roomLight).multiplyScalar(1 + (ART_LIFT - 1) * answer.games.level)));
 
   // The art sits a hair proud of the baked card and stops just short of each
   // edge, so the box keeps its baked corners.
@@ -203,7 +198,8 @@ function GameBoxes({ boardGames }: { boardGames: ShelfBoardGame[] }) {
  * The record that is out of the row. At the Console it is held up, facing the
  * camera; anywhere else it is back among the baked sleeves, edge on.
  */
-function Sleeve({ record, active, onFlip, onHover }: { record: ShelfRecord; active: boolean; onFlip: () => void; onHover: (h: boolean) => void }) {
+function Sleeve({ record, active, onFlip, onPoint }: { record: ShelfRecord; active: boolean; onFlip: () => void; onPoint: OnPoint }) {
+  const pointing = usePointing('sleeves', onPoint, active);
   const renderer = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
   const group = useRef<THREE.Group>(null);
@@ -253,8 +249,11 @@ function Sleeve({ record, active, onFlip, onHover }: { record: ShelfRecord; acti
       group.current.position.lerp(HELD, ease);
       group.current.quaternion.slerp(aim.current.quaternion, ease);
     } else {
-      group.current.position.lerp(IN_ROW, ease);
-      group.current.quaternion.slerp(inRow, ease);
+      // Pointed at from across the Room, it comes part way out and turns to
+      // show what it is.
+      const out = answer.sleeves.level;
+      group.current.position.lerp(peek.copy(IN_ROW).lerp(PEEK, out), ease);
+      group.current.quaternion.slerp(turned.copy(inRow).slerp(facingRoom, out * 0.62), ease);
     }
     material.color.copy(SLEEVE_HELD).multiply(roomLight);
   });
@@ -270,12 +269,7 @@ function Sleeve({ record, active, onFlip, onHover }: { record: ShelfRecord; acti
         e.stopPropagation();
         onFlip();
       }}
-      onPointerOver={(e) => {
-        if (!active) return;
-        e.stopPropagation();
-        onHover(true);
-      }}
-      onPointerOut={() => onHover(false)}
+      {...pointing}
     >
       <mesh material={material}>
         <planeGeometry args={[SLEEVE, SLEEVE]} />
@@ -293,7 +287,7 @@ export function Console({
   onFlip,
   onTogglePlay,
   onOpenGames,
-  onHover,
+  onPoint,
 }: Props) {
   const record = records[recordIndex] ?? null;
   // The stack as it stands, from the boxes' real heights.
@@ -303,24 +297,26 @@ export function Console({
     <>
       <Paintings />
       {boardGames.length > 0 && <GameBoxes boardGames={boardGames} />}
-      {record && <Sleeve record={record} active={active} onFlip={onFlip} onHover={onHover} />}
+      {record && <Sleeve record={record} active={active} onFlip={onFlip} onPoint={onPoint} />}
 
       {/* The Record player: goes to the Console, and once there, plays. */}
       {records.length > 0 && (
         <Target
+          thing="player"
           position={[CX - 0.16, TOP_Y + 0.045, Z0 + CONSOLE.depth / 2 - 0.01]}
           size={[0.46, 0.1, 0.36]}
           onClick={active ? onTogglePlay : onVisit}
-          onHover={onHover}
+          onPoint={onPoint}
         />
       )}
       {/* The row of sleeves: goes to the Console, and once there, flips. */}
       {records.length > 0 && (
         <Target
+          thing="sleeves"
           position={[(CONSOLE.x0 + CX) / 2 + 0.01, BAY_FLOOR + BAY_HEIGHT / 2, Z0 + CONSOLE.depth / 2]}
           size={[CX - CONSOLE.x0 - 0.03, BAY_HEIGHT, CONSOLE.depth - 0.02]}
           onClick={active ? onFlip : onVisit}
-          onHover={onHover}
+          onPoint={onPoint}
         />
       )}
       {/* The Board games open the list, from anywhere. They used to lead to the
@@ -328,10 +324,11 @@ export function Console({
           the record that is out: a tap on the games came up with a song. */}
       {boardGames.length > 0 && (
         <Target
+          thing="games"
           position={[GAMES.x, BAY_FLOOR + gamesHeight / 2, GAMES.front - 0.15]}
           size={[0.34, gamesHeight + 0.01, 0.32]}
           onClick={onOpenGames}
-          onHover={onHover}
+          onPoint={onPoint}
         />
       )}
     </>

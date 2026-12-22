@@ -204,3 +204,22 @@ one-source rule: they live in `src/content/room/pins.json`, and the Flat Site li
 `/work`. The blank sheets are still in the baked model and are hidden in `ShelfModel.tsx`.
 The cork behind them is baked dark, so whatever replaces one has to cover it until the
 next bake.
+
+## Addendum, 2026-12-22: everything that can be clicked answers the pointer
+
+"A quiet highlight on whatever is clickable" had come out uneven: the Desk lamp did
+nothing, the Record player got a pale box drawn round it, and the HUD went on naming the
+last Box pointed at while the pointer was on something else. Now every door, and the Bust
+and Desk lamp, answers in two ways, both in `src/components/shelf/pointing.ts`.
+
+- **It changes where it stands.** What is drawn live moves: the Sheet tips up, the top
+  book lifts, a Sleeve comes out of the row, a Pin comes off the cork. What is baked
+  cannot move without leaving its shadow behind, so it brightens. The Desk lamp's bulb
+  warms, or dips if it is on.
+- **The HUD names it**, for as long as the pointer is there. This is still not a list of
+  controls: it says one thing, about the one thing being pointed at. At the Desk and the
+  Console the HUD belongs to that View, so there things only move and brighten.
+
+A Box pointed at goes back in when the pointer leaves. A Box picked with a tap or an arrow
+key stays out, and only that one gets the "Take it off the shelf" button. Touch has no
+pointing, so none of this runs for a finger.

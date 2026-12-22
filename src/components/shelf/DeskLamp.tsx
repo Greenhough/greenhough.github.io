@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { deskLamp } from './clock';
+import { answer, usePointing, type OnPoint } from './pointing';
 import { hear } from './sound';
 import room from './room.json';
 
@@ -22,10 +23,11 @@ import room from './room.json';
 const MARGIN = 0.035;
 
 interface Props {
-  onHover: (hovering: boolean) => void;
+  onPoint: OnPoint;
 }
 
-export function DeskLamp({ onHover }: Props) {
+export function DeskLamp({ onPoint }: Props) {
+  const pointing = usePointing('lamp', onPoint);
   const box = useMemo(() => {
     const min = new THREE.Vector3(...(room.deskLamp.min as [number, number, number]));
     const max = new THREE.Vector3(...(room.deskLamp.max as [number, number, number]));
@@ -39,13 +41,12 @@ export function DeskLamp({ onHover }: Props) {
       onClick={(e) => {
         e.stopPropagation();
         deskLamp.on = !deskLamp.on;
+        // The switch has been thrown, so show it on or off and not halfway:
+        // the pointer is still on the lamp, and would hold it there.
+        answer.lamp.over = false;
         hear('switch');
       }}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        onHover(true);
-      }}
-      onPointerOut={() => onHover(false)}
+      {...pointing}
     >
       <boxGeometry args={[box.size.x, box.size.y, box.size.z]} />
       <meshBasicMaterial colorWrite={false} depthWrite={false} />

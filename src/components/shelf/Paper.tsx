@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { ensureFonts, paintSheet, toTexture } from './covers';
 import type { ShelfPost } from './types';
 import { deskLight, easeFor, roomLight } from './clock';
+import { answer, usePointing, type OnPoint } from './pointing';
 
 /** What white paper comes out as in the bake: on the desk by the lamp, and held up. */
 const ON_DESK = new THREE.Color(0.80, 0.66, 0.50);
@@ -29,7 +30,7 @@ interface Props {
   /** True at the Desk: the sheet comes up to be read. */
   active: boolean;
   onOpen: (slug: string) => void;
-  onHover: (hovering: boolean) => void;
+  onPoint: OnPoint;
 }
 
 /** Mirrors DESK in scripts/shelf.py, and has to agree with it. */
@@ -54,12 +55,14 @@ const AT = { x: -1.13, z: -0.06 };
 
 /** A few degrees off square. Nobody sets a sheet of paper down straight. */
 const YAW = -0.055;
+/** How far its far edge comes up under the pointer, in radians. */
+const TIP = 0.42;
 
-export function Paper({ post, active, onOpen, onHover }: Props) {
+export function Paper({ post, active, onOpen, onPoint }: Props) {
+  const pointing = usePointing('paper', onPoint);
   const renderer = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
   const [texture, setTexture] = useState<THREE.CanvasTexture | null>(null);
-  const [lifted, setLifted] = useState(false);
   const group = useRef<THREE.Group>(null);
 
   useEffect(() => {
@@ -115,13 +118,18 @@ export function Paper({ post, active, onOpen, onHover }: Props) {
    * turns to face the camera — the same thing a Box does when it leaves the
    * Shelf, which is already this site's way of saying "here, look at this".
    *
-   * Everywhere else it lies flat and slightly out of square, and lifts a
-   * corner on hover. That hover is the whole affordance: docs/adr/0005 ruled
+   * Everywhere else it lies flat and slightly out of square, and under the
+   * pointer its far edge comes up off the desk towards you. That hover is the whole affordance: docs/adr/0005 ruled
    * out key hints and an on-screen list of what is clickable, so the objects
    * have to say it themselves, and paper says it by moving.
    */
   const flat = useMemo(
     () => new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, YAW)),
+    []
+  );
+  /** Picked up by its far edge: turned towards the Room, its near edge still on the desk. */
+  const tipped = useMemo(
+    () => new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 + TIP, 0, YAW)),
     []
   );
   const held = useRef(new THREE.Vector3());
@@ -132,6 +140,8 @@ export function Paper({ post, active, onOpen, onHover }: Props) {
     if (!group.current) return;
     const ease = easeFor(delta, 0.004);
 
+    const up = answer.paper.level;
+
     if (active) {
       // Up off the desk and a good way towards the camera. The Desk view
       // stands two metres back now, and a sheet held just above where it lay
@@ -141,8 +151,8 @@ export function Paper({ post, active, onOpen, onHover }: Props) {
       aim.current.lookAt(camera.position);
       facing.current.copy(aim.current.quaternion);
     } else {
-      held.current.set(AT.x, DESK_TOP + 0.0014 + (lifted ? 0.016 : 0), AT.z);
-      facing.current.copy(flat);
+      held.current.set(AT.x, DESK_TOP + 0.0014 + (Math.sin(TIP) * HEIGHT * up) / 2, AT.z);
+      facing.current.copy(flat).slerp(tipped, up);
     }
 
     group.current.position.lerp(held.current, ease);
@@ -153,7 +163,7 @@ export function Paper({ post, active, onOpen, onHover }: Props) {
     group.current.scale.setScalar(1 + 0.35 * lift.current);
     // Held up it is out of the desk lamp's pool, so only the sheet lying down follows the switch.
     lying.copy(ON_DESK_UNLIT).lerp(ON_DESK, deskLight.value);
-    material?.color.copy(lying).lerp(HELD_UP, lift.current).multiply(roomLight);
+    material?.color.copy(lying).lerp(HELD_UP, lift.current).multiply(roomLight).multiplyScalar(1 + 0.12 * up * (1 - lift.current));
   });
 
   if (!material) return null;
@@ -167,15 +177,7 @@ export function Paper({ post, active, onOpen, onHover }: Props) {
         e.stopPropagation();
         onOpen(post.slug);
       }}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        setLifted(true);
-        onHover(true);
-      }}
-      onPointerOut={() => {
-        setLifted(false);
-        onHover(false);
-      }}
+      {...pointing}
     >
       <mesh material={material}>
         <planeGeometry args={[WIDTH, HEIGHT]} />

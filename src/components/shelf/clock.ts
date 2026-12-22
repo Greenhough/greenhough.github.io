@@ -91,6 +91,11 @@ export function setLamps(level: number): void {
 const startsOn =
   typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('lamp') === 'on';
 export const deskLamp = { on: startsOn };
+/**
+ * What pointing at the lamp does to it: off, the bulb warms, and on, it dips.
+ * A black lamp cannot brighten to say it is a switch, so its light says so.
+ */
+const POINTED = { off: 0.3, on: 0.75 };
 let deskLevel = deskLamp.on ? 1 : 0;
 
 /**
@@ -100,9 +105,10 @@ let deskLevel = deskLamp.on ? 1 : 0;
 export const deskLight = { value: 0 };
 
 /** Move the desk lamp towards where its switch is. Once a frame, by ShelfModel. */
-export function stepDeskLamp(delta: number): void {
+export function stepDeskLamp(delta: number, pointedAt = false): void {
+  const target = deskLamp.on ? (pointedAt ? POINTED.on : 1) : pointedAt ? POINTED.off : 0;
   // A filament, not a fade: nearly all the way in a tenth of a second.
-  deskLevel += ((deskLamp.on ? 1 : 0) - deskLevel) * easeFor(delta, 1e-9);
+  deskLevel += (target - deskLevel) * easeFor(delta, 1e-9);
   deskLight.value = deskLampNow();
 }
 

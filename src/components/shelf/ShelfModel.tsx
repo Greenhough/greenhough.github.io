@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF, useTexture } from '@react-three/drei';
 import { deskLight, isFrozen, lampsNow, roomLight, roomTime, setLamps, stepDeskLamp, turntable } from './clock';
+import { answer, stepAnswers, usePointing, type OnPoint, type Thing } from './pointing';
 import { voiceLevel } from './voice';
 import { model } from './models';
 
@@ -73,8 +74,23 @@ function sinkUnder(root: THREE.Object3D, topName: string, names: string[]) {
     if (over > 0) part.position.y -= over;
   }
 }
-/** How much the Bust brightens under the pointer. Quiet, like the Book stack's lift. */
-const BUST_LIFT = 1.14;
+/**
+ * How much the Bust brightens under the pointer. In linear light, like every
+ * number here: nearly twice the light is about a third brighter to the eye.
+ */
+const BUST_LIFT = 1.9;
+/**
+ * How much the things on and in the Console brighten under the pointer. They
+ * are baked and cannot move to say they are doors, and they stand in the dim
+ * end of the Room, so this is more than the Bust needs.
+ */
+const CONSOLE_LIFT = 2.4;
+/** The Console's things in the model, by which of them they are. */
+const CONSOLE_THINGS: [Thing, RegExp][] = [
+  ['player', /^Room(Player|Record$)/],
+  ['sleeves', /^RoomSleeves/],
+  ['games', /^RoomGame\d/],
+];
 /** How much brighter he gets at the loudest of his line. A glow that follows the voice, since a bust cannot move its lips. */
 const BUST_VOICE = 0.3;
 /** Hit box margin around the Bust, so a head this small is not fiddly to click. */
@@ -142,11 +158,11 @@ interface Props {
    * the HUD; the camera does not move.
    */
   onBust?: () => void;
-  onHover?: (hovering: boolean) => void;
+  onPoint: OnPoint;
 }
 
-export function ShelfModel({ phone = false, onBust, onHover }: Props) {
-  const bustHovered = useRef(false);
+export function ShelfModel({ phone = false, onBust, onPoint }: Props) {
+  const pointing = usePointing('bust', onPoint, !!onBust);
   const bustVoice = useRef(0);
   const { scene } = useGLTF(MODEL);
   const [carcassMap, roomMap, leafMask, deskMap] = useTexture([
@@ -179,6 +195,12 @@ export function ShelfModel({ phone = false, onBust, onHover }: Props) {
     // The Bust gets its own copy of the room's material so it alone can
     // brighten under the pointer. Its colour follows roomLight every frame.
     const bustMaterial = new THREE.MeshBasicMaterial({ map: roomMaterial.map, toneMapped: false });
+    // And so do the Console's things, for the same reason.
+    const lit = CONSOLE_THINGS.map(([thing, name]) => ({
+      thing,
+      name,
+      material: new THREE.MeshBasicMaterial({ map: roomMaterial.map, toneMapped: false }),
+    }));
     // The big plant's leaves: the room's light, the model's own holes, and
     // both faces, since a leaf is a single card seen from either side.
     const mask = prepare(leafMask);
@@ -218,7 +240,8 @@ export function ShelfModel({ phone = false, onBust, onHover }: Props) {
       const named = mesh.name.startsWith(ROOM_PREFIX) || !!mesh.parent?.name.startsWith(ROOM_PREFIX);
       const isBust = mesh.name === BUST || mesh.parent?.name === BUST;
       const isCutout = /^RoomFloorPlantLeaf/.test(mesh.name) || /^RoomFloorPlantLeaf/.test(mesh.parent?.name ?? '');
-      mesh.material = isBust ? bustMaterial : isCutout ? leafMaterial : named ? roomMaterial : carcassMaterial;
+      const thing = lit.find(({ name }) => name.test(mesh.name) || name.test(mesh.parent?.name ?? ''));
+      mesh.material = thing ? thing.material : isBust ? bustMaterial : isCutout ? leafMaterial : named ? roomMaterial : carcassMaterial;
       // Baked surfaces neither cast nor receive at runtime; their shading is
       // already in the texture. Only a Book in the hand does real-time shadow.
       mesh.castShadow = false;
@@ -233,14 +256,18 @@ export function ShelfModel({ phone = false, onBust, onHover }: Props) {
       const box = new THREE.Box3().setFromObject(bust).expandByScalar(BUST_MARGIN);
       bustBox = { center: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()) };
     }
-    return { root, leaves, record: record as THREE.Object3D | null, bustMaterial, bustBox };
+    return { root, leaves, record: record as THREE.Object3D | null, bustMaterial, bustBox, lit };
   }, [scene, carcassMap, roomMap, leafMask, deskMap]);
 
   useFrame((_, delta) => {
     const t = roomTime();
+    stepAnswers(delta);
 
     built.bustMaterial.color.copy(roomLight);
-    if (bustHovered.current) built.bustMaterial.color.multiplyScalar(BUST_LIFT);
+    built.bustMaterial.color.multiplyScalar(1 + (BUST_LIFT - 1) * answer.bust.level);
+    for (const { thing, material } of built.lit) {
+      material.color.copy(roomLight).multiplyScalar(1 + (CONSOLE_LIFT - 1) * answer[thing].level);
+    }
     // Eased, so the glow swells and settles with the voice rather than flickering on every syllable.
     bustVoice.current += (voiceLevel() - bustVoice.current) * Math.min(1, delta * 12);
     if (bustVoice.current > 0.002) built.bustMaterial.color.multiplyScalar(1 + bustVoice.current * BUST_VOICE);
@@ -248,7 +275,7 @@ export function ShelfModel({ phone = false, onBust, onHover }: Props) {
     // The lamps strike once, when the room first draws.
     setLamps(lampsNow());
     // And the desk lamp follows its switch.
-    stepDeskLamp(delta);
+    stepDeskLamp(delta, answer.lamp.over);
 
     // The record turns while a song is playing, and stands still otherwise.
     // Its light is baked, and a baked highlight that turned with it would be
@@ -279,15 +306,7 @@ export function ShelfModel({ phone = false, onBust, onHover }: Props) {
             e.stopPropagation();
             onBust();
           }}
-          onPointerOver={(e) => {
-            e.stopPropagation();
-            bustHovered.current = true;
-            onHover?.(true);
-          }}
-          onPointerOut={() => {
-            bustHovered.current = false;
-            onHover?.(false);
-          }}
+          {...pointing}
         >
           <boxGeometry args={[box.size.x, box.size.y, box.size.z]} />
           <meshBasicMaterial colorWrite={false} depthWrite={false} />

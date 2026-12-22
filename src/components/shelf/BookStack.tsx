@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF, useTexture } from '@react-three/drei';
 import { BOX_LIGHT, bakeInto, prepareLight, stackTile } from './bakedLight';
 import { ensureFonts, loadImage, paintReadCover, paintReadSpine, toTexture } from './covers';
 import { READ_BOOKS, coverFor } from './readBooks';
 import { BOX, COVER_SPAN } from './Box';
 import { model } from './models';
+import { answer, usePointing, type OnPoint } from './pointing';
 
 /**
  * The stack of read books on the desk.
@@ -52,16 +53,25 @@ const DEEPEST = Math.max(...READ_BOOKS.map((b) => BOX.width * depthScale(b.aspec
 /** Where the stack sits: clear of the desk lamp on one side and the laptop on the other. */
 const AT = { x: -2.08, z: -0.16 };
 
+/** The top book under the pointer: up off the one below, and turned a little. */
+const TOP_LIFT = { up: 0.035, turn: 0.1 };
+
 interface Props {
   /** The stack is the way in to the books Evan would hand to someone. */
   onOpen: () => void;
-  onHover: (hovering: boolean) => void;
+  onPoint: OnPoint;
 }
 
-export function BookStack({ onOpen, onHover }: Props) {
+export function BookStack({ onOpen, onPoint }: Props) {
+  const pointing = usePointing('books', onPoint);
   // The top book lifts a little under the pointer, the way the sheet of paper
   // lifts a corner: the stack saying it can be picked up.
-  const [lifted, setLifted] = useState(false);
+  const top = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (!top.current) return;
+    top.current.position.y = TOP_LIFT.up * answer.books.level;
+    top.current.rotation.y = TOP_LIFT.turn * answer.books.level;
+  });
   const { scene } = useGLTF(MODEL);
   const renderer = useThree((s) => s.gl);
   const light = prepareLight(useTexture(BOX_LIGHT));
@@ -169,15 +179,7 @@ export function BookStack({ onOpen, onHover }: Props) {
         e.stopPropagation();
         onOpen();
       }}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        setLifted(true);
-        onHover(true);
-      }}
-      onPointerOut={() => {
-        setLifted(false);
-        onHover(false);
-      }}
+      {...pointing}
     >
       {stack.books.map(({ book, root, i }) => (
         <group
@@ -186,7 +188,7 @@ export function BookStack({ onOpen, onHover }: Props) {
           // up is the only kind that looks like it was put there by a person.
           position={[
             0,
-            THICKNESS * (i + 0.5) + (lifted && i === stack.books.length - 1 ? 0.014 : 0),
+            THICKNESS * (i + 0.5),
             (DEEPEST - BOX.width * depthScale(book.aspect)) / 2,
           ]}
           rotation={[0, (((i * 37) % 11) - 5) * 0.012, 0]}
@@ -196,11 +198,13 @@ export function BookStack({ onOpen, onHover }: Props) {
 
               Front cover up, head to the left, as a real book lies. Its Spine
               is lettered head to foot, so the title reads left to right. */}
-          <group
-            rotation={[0, 0, Math.PI / 2]}
-            scale={[THICKNESS / BOX.thickness, LENGTH / BOX.height, depthScale(book.aspect)]}
-          >
-            <primitive object={root} />
+          <group ref={i === stack.books.length - 1 ? top : undefined}>
+            <group
+              rotation={[0, 0, Math.PI / 2]}
+              scale={[THICKNESS / BOX.thickness, LENGTH / BOX.height, depthScale(book.aspect)]}
+            >
+              <primitive object={root} />
+            </group>
           </group>
         </group>
       ))}

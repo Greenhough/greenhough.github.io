@@ -4,6 +4,7 @@ import { Scene } from './Scene';
 import { turntable } from './clock';
 import { hush, speak } from './voice';
 import { hear, onSound, setSound, soundOn, soundPlace, soundRecord } from './sound';
+import { captionFor, type OnPoint, type Pointed } from './pointing';
 import Bones from '../bones/Bones';
 import { MEDITATION } from '../../data/meditation';
 import type {
@@ -46,6 +47,8 @@ const LIVE_CLASS = 'shelf-live';
 /** How long the Bust's last words stay up after he finishes, then how long they take to fade. */
 const SUBTITLE_HOLD_MS = 1800;
 const SUBTITLE_FADE_MS = 900;
+/** How long a name stays up after the pointer leaves what it names. */
+const LINGER_MS = 220;
 
 // These are passed to <Canvas> and must keep their identity between renders.
 // Fresh object literals make react-three-fiber reconfigure the renderer on
@@ -102,8 +105,11 @@ export default function Shelf({
   const [focusedSlug, setFocusedSlug] = useState<string | null>(initialSlug);
   const [place, setPlace] = useState<ShelfPlace>(initialPlace);
   const [hovering, setHovering] = useState(false);
-  // The Pin under the pointer, which the HUD names while it is there.
-  const [pointed, setPointed] = useState<ShelfPin | null>(null);
+  // What the mouse is on, which the HUD names while it is there. Kept apart
+  // from focusedSlug, which is a Box chosen on purpose (a tap, an arrow key):
+  // a Box only pointed at goes back in when the pointer leaves it.
+  const [pointed, setPointed] = useState<Pointed | null>(null);
+  const leaving = useRef<number | undefined>(undefined);
   // The Bust has been clicked: he says his line and it shows as a subtitle,
   // which fades ('parting') once he is done. It goes at once if anything else
   // is picked. Pointing at a Box is not picking it: the Box still slides out,
@@ -127,10 +133,6 @@ export default function Shelf({
   useEffect(() => soundPlace(place), [place]);
   // The stylus going down.
   useEffect(() => soundRecord(playing), [playing]);
-  // A Box sliding out as it is pointed at.
-  useEffect(() => {
-    if (focusedSlug && state === 'browsing') hear('slide');
-  }, [focusedSlug]);
   // The Sheet standing up, a moment after the camera sets off for the Desk.
   useEffect(() => {
     if (place !== 'desk') return;
@@ -143,8 +145,16 @@ export default function Shelf({
     return () => document.documentElement.classList.remove(LIVE_CLASS);
   }, []);
 
-  const focused: ShelfProject | null =
-    ordered.find((p) => p.slug === focusedSlug) ?? null;
+  const browsingShelf = place === 'shelf' && state === 'browsing';
+  /** The Box that is out: the one under the pointer, or else the one picked. */
+  const previewed = browsingShelf && pointed?.startsWith('box:') ? pointed.slice(4) : null;
+  const outSlug = previewed ?? focusedSlug;
+  const focused: ShelfProject | null = ordered.find((p) => p.slug === outSlug) ?? null;
+
+  // A Box sliding out as it is pointed at.
+  useEffect(() => {
+    if (outSlug && state === 'browsing') hear('slide');
+  }, [outSlug]);
 
   /** Every state is a URL: / is Browsing, /box/{slug} is Inspecting. */
   const pushUrl = useCallback((url: string) => {
@@ -225,15 +235,36 @@ export default function Shelf({
   const pick = useCallback(
     (slug: string | null) => {
       quiet();
+      setPointed(null);
       setFocusedSlug(slug);
     },
     [quiet]
   );
 
-  const pointPin = useCallback((pin: ShelfPin | null) => {
-    setHovering(pin !== null);
-    setPointed(pin);
+  /**
+   * The mouse came onto something, or left it. The name goes a moment after
+   * the pointer does, so crossing the gap between two Spines does not flash
+   * the opening line up in between.
+   *
+   * Reads the state from a ref so that it is the same function for good: a new
+   * one would let go of whatever the pointer is on (see usePointing).
+   */
+  const stateNow = useRef(state);
+  stateNow.current = state;
+  const point = useCallback<OnPoint>((at, over) => {
+    window.clearTimeout(leaving.current);
+    setHovering(over);
+    if (over) {
+      setPointed(at);
+      // The mouse has moved on from whatever was picked before it.
+      if (stateNow.current === 'browsing') setFocusedSlug(null);
+    } else {
+      leaving.current = window.setTimeout(() => setPointed(null), LINGER_MS);
+    }
   }, []);
+  useEffect(() => () => window.clearTimeout(leaving.current), []);
+  // A different place: what was under the pointer is not any more.
+  useEffect(() => setPointed(null), [place]);
   /** A Pin is another site, so unlike every other door it opens beside the room. */
   const openPin = useCallback((pin: ShelfPin) => {
     window.open(pin.url, '_blank', 'noopener');
@@ -255,14 +286,6 @@ export default function Shelf({
   const openPost = useCallback((slug: string) => {
     window.location.href = `/${slug}`;
   }, []);
-
-  /** A mouse over a Box while Browsing slides it out and names it in the HUD. */
-  const preview = useCallback(
-    (slug: string) => {
-      if (state === 'browsing' && place === 'shelf') setFocusedSlug(slug);
-    },
-    [state, place]
-  );
 
   const inspect = useCallback(
     (slug: string) => {
@@ -342,19 +365,19 @@ export default function Shelf({
         return;
       }
 
-      const i = ordered.findIndex((p) => p.slug === focusedSlug);
+      const i = ordered.findIndex((p) => p.slug === outSlug);
 
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault();
-        pick(ordered[Math.min(ordered.length - 1, i + 1)]?.slug ?? focusedSlug);
+        pick(ordered[Math.min(ordered.length - 1, i + 1)]?.slug ?? outSlug);
         if (state !== 'browsing') browse();
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault();
-        pick(ordered[Math.max(0, i - 1)]?.slug ?? focusedSlug);
+        pick(ordered[Math.max(0, i - 1)]?.slug ?? outSlug);
         if (state !== 'browsing') browse();
       } else if (e.key === 'Enter') {
         e.preventDefault();
-        if (state === 'browsing' && focusedSlug) inspect(focusedSlug);
+        if (state === 'browsing' && outSlug) inspect(outSlug);
         else if (state === 'inspecting') open();
       } else if (e.key === 'Escape') {
         e.preventDefault();
@@ -366,10 +389,11 @@ export default function Shelf({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [state, place, ordered, focusedSlug, browse, inspect, open, flipRecord, togglePlay, goTo, pick]);
+  }, [state, place, ordered, outSlug, browse, inspect, open, flipRecord, togglePlay, goTo, pick]);
 
   /** Only while Browsing the Shelf, and not over the Bust's line. */
-  const naming = place === 'shelf' && state === 'browsing' && !musing ? pointed : null;
+  const naming =
+    browsingShelf && !musing && pointed ? captionFor(pointed, { post, records, pins }) : null;
 
   return (
     <div className="shelf" data-state={state} data-hovering={hovering ? 'true' : undefined}>
@@ -396,23 +420,21 @@ export default function Shelf({
         <Suspense fallback={null}>
           <Scene
             sections={sections}
-            focusedSlug={focusedSlug}
+            focusedSlug={outSlug}
             state={state}
             place={place}
             post={post}
             textureSize={phone ? 512 : 1024}
             phone={phone}
             onFocus={pick}
-            onPreview={preview}
             onInspect={inspect}
             onOpenPost={openPost}
-            onHover={setHovering}
+            onPoint={point}
             records={records}
             recordIndex={recordIndex}
             boardGames={boardGames}
             pins={pins}
             onOpenPin={openPin}
-            onPointPin={pointPin}
             onVisitConsole={visitConsole}
             onFlipRecord={flipRecord}
             onTogglePlay={togglePlay}
@@ -609,9 +631,9 @@ export default function Shelf({
       {naming && (
         <div className="shelf-hud">
           <div className="shelf-hud-text">
-            <div className="shelf-hud-eyebrow">On the board</div>
+            <div className="shelf-hud-eyebrow">{naming.eyebrow}</div>
             <h2 className="shelf-hud-title">{naming.title}</h2>
-            <p className="shelf-hud-summary">{naming.blurb} Opens in a new tab.</p>
+            <p className="shelf-hud-summary">{naming.summary}</p>
           </div>
         </div>
       )}
@@ -638,16 +660,23 @@ export default function Shelf({
             <p className="shelf-hud-summary">{focused.summary}</p>
           </div>
           <div className="shelf-hud-actions">
+            {/* Not for a Box only pointed at: the button would go back in with
+                it on the way over, and the Box itself is the thing to click. */}
             {state === 'browsing' ? (
-              <button className="shelf-btn" onClick={() => inspect(focused.slug)}>
-                Take it off the shelf
-              </button>
+              !previewed && (
+                <button className="shelf-btn" onClick={() => inspect(focused.slug)}>
+                  Take it off the shelf
+                </button>
+              )
             ) : (
               <>
                 <button className="shelf-btn" onClick={open}>
                   Open it
                 </button>
-                <button className="shelf-btn ghost" onClick={browse}>
+                <button className="shelf-btn ghost" onClick={() => {
+                    browse();
+                    setFocusedSlug(null);
+                  }}>
                   Put it back
                 </button>
               </>

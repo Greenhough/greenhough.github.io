@@ -6,6 +6,7 @@ import { useBoxTextures } from './useBoxTextures';
 import { palette } from './palette';
 import { BOX_LIGHT, bakeInto, prepareLight, type Tile } from './bakedLight';
 import { easeFor } from './clock';
+import { usePointing, type OnPoint } from './pointing';
 import type { ShelfProject } from './types';
 import { model } from './models';
 
@@ -121,9 +122,8 @@ interface Props {
   /** Where this Book's baked light is, or null if the last bake did not have it here. */
   tile: Tile | null;
   onSelect: () => void;
-  onHover: (hovering: boolean) => void;
-  /** A mouse came over this Box. Touch has no hover, so a tap only selects. */
-  onPreview?: () => void;
+  /** A mouse over a Box slides it out. Touch has no hover, so a tap only selects. */
+  onPoint: OnPoint;
 }
 
 export function Box({
@@ -135,9 +135,9 @@ export function Box({
   opened,
   tile,
   onSelect,
-  onHover,
-  onPreview,
+  onPoint,
 }: Props) {
+  const pointing = usePointing(`box:${project.slug}`, onPoint);
   const group = useRef<THREE.Group>(null);
   const frontBoard = useRef<THREE.Object3D | null>(null);
   const { scene } = useGLTF(MODEL);
@@ -256,12 +256,7 @@ export function Box({
         e.stopPropagation();
         onSelect();
       }}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        onHover(true);
-        if (e.pointerType === 'mouse') onPreview?.();
-      }}
-      onPointerOut={() => onHover(false)}
+      {...pointing}
     >
       <primitive object={model.root} />
     </group>

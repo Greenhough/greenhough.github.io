@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html, useTexture } from '@react-three/drei';
 import Bones from '../bones/Bones';
 import { deskLampNow, lampsNow, roomTime } from './clock';
+import { answer, usePointing, type OnPoint } from './pointing';
 import room from './room.json';
 import { WEATHER, Weather } from './Weather';
 import { model } from './models';
@@ -173,7 +174,7 @@ interface LaptopProps {
   /** A phone plays Bones under the Room instead, where it is big enough to tap. */
   phone: boolean;
   onVisit: () => void;
-  onHover: (hovering: boolean) => void;
+  onPoint: OnPoint;
 }
 
 /**
@@ -191,7 +192,7 @@ interface LaptopProps {
  * the game's status line goes it says, in the game's own voice, to click to
  * play. That is the screen saying what it is, as a game's attract mode does,
  * not a key hint laid over the room: see docs/adr/0007. Under the pointer the
- * screen brightens, the way the Bust does.
+ * screen brightens and the prompt is picked out, as a line in a menu is.
  */
 /** Seconds a die tumbles before it lands, and then sits before it is put down. */
 const IDLE = { tumble: 0.5, settle: 0.35, between: 0.3, gameOver: 2.6 };
@@ -237,7 +238,7 @@ function paintDie(ctx: CanvasRenderingContext2D, face: Face, x: number, y: numbe
  * The whole screen: Bones mid-game, and the prompt to play. `blink` is the
  * prompt's cursor, on or off.
  */
-function paintAttract(ctx: CanvasRenderingContext2D, w: number, h: number, game: Game, tumbling: Face | null, blink: boolean) {
+function paintAttract(ctx: CanvasRenderingContext2D, w: number, h: number, game: Game, tumbling: Face | null, blink: boolean, pointedAt: boolean) {
   ctx.fillStyle = ED.bg;
   ctx.fillRect(0, 0, w, h);
 
@@ -310,13 +311,19 @@ function paintAttract(ctx: CanvasRenderingContext2D, w: number, h: number, game:
   const x0 = (w - width) / 2 - 8;
   ctx.textAlign = 'left';
   ctx.fillStyle = ED.green;
+  if (pointedAt) {
+    // The line selected: the terminal's own way of saying it is under the hand.
+    roundRect(ctx, x0 - 14, middle - 23, width + 50, 46, 6);
+    ctx.fill();
+    ctx.fillStyle = ED.bg;
+  }
   ctx.fillText(prompt, x0, middle);
   if (blink) ctx.fillRect(x0 + width + 6, middle - 14, 15, 28);
 }
 
-export function Laptop({ active, phone, onVisit, onHover }: LaptopProps) {
+export function Laptop({ active, phone, onVisit, onPoint }: LaptopProps) {
   const material = useRef<THREE.MeshBasicMaterial>(null);
-  const hovered = useRef(false);
+  const pointing = usePointing('laptop', onPoint, !active);
 
   const screen = useMemo(() => {
     const [w, h] = SCREEN_PIXELS;
@@ -338,7 +345,7 @@ export function Laptop({ active, phone, onVisit, onHover }: LaptopProps) {
 
   useFrame(() => {
     const t = roomTime();
-    if (material.current) material.current.color.setScalar(hovered.current && !active ? SCREEN_LIFT : 1);
+    if (material.current) material.current.color.setScalar(1 + (SCREEN_LIFT - 1) * answer.laptop.level);
 
     const run = idle.current;
     let tumbling: Face | null = null;
@@ -367,10 +374,10 @@ export function Laptop({ active, phone, onVisit, onHover }: LaptopProps) {
     // A second on, a little less off: the rhythm of a cursor.
     const blink = t % 1.1 < 0.62;
     // Repaint only when something on the screen has changed.
-    const key = `${JSON.stringify(run.game.boards)}|${run.game.turn}|${tumbling}|${blink}`;
+    const key = `${JSON.stringify(run.game.boards)}|${run.game.turn}|${tumbling}|${blink}|${answer.laptop.over}`;
     if (key !== run.shown) {
       run.shown = key;
-      paintAttract(screen.ctx, SCREEN_PIXELS[0], SCREEN_PIXELS[1], run.game, tumbling, blink);
+      paintAttract(screen.ctx, SCREEN_PIXELS[0], SCREEN_PIXELS[1], run.game, tumbling, blink, answer.laptop.over);
       screen.texture.needsUpdate = true;
     }
   });
@@ -384,20 +391,9 @@ export function Laptop({ active, phone, onVisit, onHover }: LaptopProps) {
         onClick={(e) => {
           if (active) return;
           e.stopPropagation();
-          hovered.current = false;
-          onHover(false);
           onVisit();
         }}
-        onPointerOver={(e) => {
-          if (active) return;
-          e.stopPropagation();
-          hovered.current = true;
-          onHover(true);
-        }}
-        onPointerOut={() => {
-          hovered.current = false;
-          onHover(false);
-        }}
+        {...pointing}
       >
         <planeGeometry args={[w, h]} />
         <meshBasicMaterial ref={material} map={screen.texture} toneMapped={false} />
