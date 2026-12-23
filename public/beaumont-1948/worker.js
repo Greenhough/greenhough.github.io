@@ -1,1 +1,1 @@
-import{h as e,t}from"./shared.js?v=7bbaf0d64e";onmessage=async({data:{job:n,terrain:r}})=>{try{e(await(await fetch(r)).json());let i=t[n](),a=[],o=e=>{ArrayBuffer.isView(e)?a.push(e.buffer):e&&typeof e==`object`&&Object.values(e).forEach(o)};o(i),postMessage(i,a)}catch{postMessage(null)}};
+import{h as e,t}from"./shared.js?v=f56b381f56";onmessage=async({data:{job:n,terrain:r}})=>{try{e(await(await fetch(r)).json());let i=t[n](),a=[],o=e=>{ArrayBuffer.isView(e)?a.push(e.buffer):e&&typeof e==`object`&&Object.values(e).forEach(o)};o(i),postMessage(i,a)}catch{postMessage(null)}};

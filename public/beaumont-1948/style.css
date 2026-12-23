@@ -26,7 +26,6 @@ footer{position:fixed;left:20px;right:20px;bottom:10px;font-size:13.5px;color:#f
 #load{position:fixed;inset:0;z-index:20;overflow:hidden;background:var(--green);color:var(--card);transition:opacity .9s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center}
 #load.done{opacity:0;pointer-events:none}
 /* the print grows until it covers the same spot in the model */
-#load.grow{background:transparent;pointer-events:none;transition:background .9s,opacity .3s}#load.grow img{transition:transform .9s cubic-bezier(.5,0,.2,1),border-color .5s,box-shadow .5s;border-color:transparent;box-shadow:none}#load.grow p,#load.grow small{opacity:0;transition:opacity .3s}
 /* the whole photo, like a print. The file is 719 dots wide, so it stays small enough to look sharp. */
 #load img{width:min(540px,100%,(100vh - 190px)*1.33);height:auto;border:10px solid var(--card);border-radius:2px;box-shadow:0 10px 40px #0007;margin-bottom:14px;animation:appear .5s ease-out both}
 #load p{margin:0;font-size:clamp(22px,3.4vw,30px);line-height:1.25;text-wrap:balance}
@@ -35,5 +34,3 @@ footer{position:fixed;left:20px;right:20px;bottom:10px;font-size:13.5px;color:#f
 @keyframes appear{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){#load{transition:none}#load img{animation:none}}
 @media(max-width:760px){header{left:12px;top:12px;padding:8px 12px}h1{font-size:21px}header p{font-size:14px}#dock{left:12px;right:12px;bottom:44px;gap:9px}nav{gap:7px}.touring #dock{bottom:12px}#tour{padding:11px 14px 13px}#tour h2{font-size:21px}#tour .say{min-height:5.7em}#start{margin:8px 0 2px;height:42px}.group button{padding:0 11px}.pick,.tick,.group button{height:40px;font-size:15px}.pick select{max-width:120px}#card{left:12px;right:12px;top:auto;bottom:12px;width:auto;max-height:56vh}#legend{left:12px}#pad{bottom:200px}#card:not([hidden])~#pad{display:none}footer{left:12px;right:12px;font-size:12px}#card:not([hidden])~footer{display:none}}
-/* on a short screen the buttons wait until the opening photo has melted, so they do not cover it */
-@media(max-height:600px){.opening header,.opening nav,.opening footer{display:none}.opening #dock{bottom:12px}}
