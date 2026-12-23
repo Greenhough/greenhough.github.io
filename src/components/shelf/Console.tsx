@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import { ensureFonts, loadImage, paintSleeve, sleeveArt, toTexture } from './covers';
-import { easeFor, roomLight } from './clock';
+import { easeFor, isFrozen, roomLight } from './clock';
 import { answer, usePointing, type OnPoint, type Thing } from './pointing';
+import { SLEEVE, TAKE, placeSleeve } from './sleeve';
 import type { ShelfBoardGame, ShelfRecord } from './types';
 
 /**
@@ -56,17 +57,11 @@ const ART_LIFT = 2;
 /** Where a box's art is: see the board games schema. */
 const boxArt = (id: string, face: 'lid' | 'side') => `/assets/board-games/room/${id}-${face}.webp`;
 
-/** A sleeve is twelve inches and a bit. */
-const SLEEVE = 0.31;
-/** In the row, edge on, where it cannot be seen among the baked ones. */
+/**
+ * In the row, edge on, where it cannot be seen among the baked ones. The x is
+ * the middle of a gap between two of them, so it can slide out past both.
+ */
 const IN_ROW = new THREE.Vector3(CONSOLE.x0 + 0.2, BAY_FLOOR + SLEEVE / 2, Z0 + CONSOLE.depth / 2 + 0.02);
-/** Pulled out and held up in front of the row. */
-const HELD = new THREE.Vector3(CONSOLE.x0 + 0.2, BAY_FLOOR + SLEEVE / 2 + 0.075, Z0 + CONSOLE.depth + 0.14);
-/** Half out of the row, from across the Room, under the pointer. */
-const PEEK = new THREE.Vector3(CONSOLE.x0 + 0.2, BAY_FLOOR + SLEEVE / 2 + 0.03, Z0 + CONSOLE.depth + 0.05);
-const facingRoom = new THREE.Quaternion();
-const peek = new THREE.Vector3();
-const turned = new THREE.Quaternion();
 const SLEEVE_HELD = new THREE.Color(0.95, 0.88, 0.78);
 
 interface Props {
@@ -196,7 +191,8 @@ function GameBoxes({ boardGames }: { boardGames: ShelfBoardGame[] }) {
 
 /**
  * The record that is out of the row. At the Console it is held up, facing the
- * camera; anywhere else it is back among the baked sleeves, edge on.
+ * camera; pointed at from across the Room, it comes out to show what it is;
+ * otherwise it is back among the baked sleeves, edge on.
  */
 function Sleeve({ record, active, onFlip, onPoint }: { record: ShelfRecord; active: boolean; onFlip: () => void; onPoint: OnPoint }) {
   const pointing = usePointing('sleeves', onPoint, active);
@@ -210,7 +206,9 @@ function Sleeve({ record, active, onFlip, onPoint }: { record: ShelfRecord; acti
   );
   useEffect(() => () => material.dispose(), [material]);
 
-  const inRow = useMemo(() => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), []);
+  /** How far along its path it is, and how far from the peek to held up: see placeSleeve. */
+  const out = useRef(0);
+  const held = useRef(0);
   const aim = useRef(new THREE.Object3D());
 
   useEffect(() => {
@@ -223,17 +221,14 @@ function Sleeve({ record, active, onFlip, onPoint }: { record: ShelfRecord; acti
       paintSleeve(canvas, record, 768, art);
       made = toTexture(canvas, renderer);
       // A different record: this one starts from the row and comes out.
-      if (group.current) {
-        group.current.position.copy(IN_ROW);
-        group.current.quaternion.copy(inRow);
-      }
+      out.current = 0;
       setMap(made);
     })();
     return () => {
       cancelled = true;
       made?.dispose();
     };
-  }, [record, renderer, inRow]);
+  }, [record, renderer]);
 
   useEffect(() => {
     material.map = map;
@@ -242,27 +237,22 @@ function Sleeve({ record, active, onFlip, onPoint }: { record: ShelfRecord; acti
 
   useFrame((_, delta) => {
     if (!group.current) return;
-    const ease = easeFor(delta, 0.003);
-    if (active) {
-      aim.current.position.copy(HELD);
-      aim.current.lookAt(camera.position);
-      group.current.position.lerp(HELD, ease);
-      group.current.quaternion.slerp(aim.current.quaternion, ease);
-    } else {
-      // Pointed at from across the Room, it comes part way out and turns to
-      // show what it is.
-      const out = answer.sleeves.level;
-      group.current.position.lerp(peek.copy(IN_ROW).lerp(PEEK, out), ease);
-      group.current.quaternion.slerp(turned.copy(inRow).slerp(facingRoom, out * 0.62), ease);
-    }
+    const target = active || answer.sleeves.over ? 1 : 0;
+    const step = isFrozen ? 1 : delta / TAKE;
+    out.current += THREE.MathUtils.clamp(target - out.current, -step, step);
+    held.current += ((active ? 1 : 0) - held.current) * easeFor(delta, 0.003);
+
+    const { position, quaternion } = group.current;
+    aim.current.position.copy(position);
+    aim.current.lookAt(camera.position);
+    placeSleeve(out.current, held.current, aim.current.quaternion, position, quaternion);
+    position.add(IN_ROW);
     material.color.copy(SLEEVE_HELD).multiply(roomLight);
   });
 
   return (
     <group
       ref={group}
-      position={IN_ROW}
-      quaternion={inRow}
       visible={!!map}
       onClick={(e) => {
         if (!active) return;
