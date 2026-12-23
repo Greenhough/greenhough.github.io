@@ -7,17 +7,17 @@
 <meta name="description" content="A draft 3D model of the village of Beaumont, Alberta, about 1948. Walk the streets and click on buildings.">
 <meta property="og:type" content="website"><meta property="og:title" content="Beaumont about 1948"><meta property="og:description" content="A draft 3D model of the village of Beaumont, Alberta, about 1948. Walk the streets and click on buildings."><meta property="og:url" content="https://evangreenhough.com/beaumont-1948/"><meta property="og:image" content="https://evangreenhough.com/beaumont-1948/preview.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=2c41f97adc">
-<link rel="modulepreload" href="app.js?v=2c41f97adc">
-<link rel="modulepreload" href="shared.js?v=2c41f97adc">
+<link rel="stylesheet" href="style.css?v=6b38a08117">
+<link rel="modulepreload" href="app.js?v=6b38a08117">
+<link rel="modulepreload" href="shared.js?v=6b38a08117">
 <style>footer a{color:inherit;pointer-events:auto}header .pics{pointer-events:auto;display:inline-block;margin:6px 0 2px;padding:5px 0;color:inherit;font-size:16px;text-underline-offset:3px}#start{margin-right:16px}.touring .pics{display:none}</style>
-<link rel="preload" href="terrain.json?v=2c41f97adc" as="fetch" crossorigin>
+<link rel="preload" href="terrain.json?v=6b38a08117" as="fetch" crossorigin>
 <link rel="preload" href="photo-1948.jpg" as="image" fetchpriority="high">
 <script>
 // two helpers start on the heavy work at once, on spare processor cores. See js/work.js.
 helpers = {};
 for (const job of ['shapes', 'ground']) helpers[job] = new Promise(done => {
-  try { const w = new Worker('worker.js?v=2c41f97adc', { type: 'module' }); w.onmessage = e => { done(e.data); w.terminate(); }; w.onerror = e => { e.preventDefault(); done(null); }; w.postMessage({ job, terrain: new URL('terrain.json?v=2c41f97adc', location).href }); } catch { done(null); }
+  try { const w = new Worker('worker.js?v=6b38a08117', { type: 'module' }); w.onmessage = e => { done(e.data); w.terminate(); }; w.onerror = e => { e.preventDefault(); done(null); }; w.postMessage({ job, terrain: new URL('terrain.json?v=6b38a08117', location).href }); } catch { done(null); }
 });
 </script>
 </head>
@@ -61,5 +61,5 @@ for (const job of ['shapes', 'ground']) helpers[job] = new Promise(done => {
 addEventListener('error', () => { const e = document.querySelector('#load p'); if (e) e.textContent = 'The scene could not start. Reload the page to try again.'; });
 addEventListener('unhandledrejection', () => dispatchEvent(new Event('error')));
 </script>
-<script type="module" src="app.js?v=2c41f97adc"></script>
+<script type="module" src="app.js?v=6b38a08117"></script>
 </body></html>
