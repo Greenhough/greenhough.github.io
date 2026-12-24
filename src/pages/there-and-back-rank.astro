@@ -1,0 +1,324 @@
+---
+// Chess on the road from the Shire to Mount Doom. One of White's pawns has the
+// Ring; get it to the eighth rank and the war is over.
+//
+// The rules and the opponent are in src/scripts/back-rank/, and so is the 3D
+// scene. The chessmen and the lettering are made by scripts/back-rank/. Without
+// WebGL, or with ?flat, the same game runs on an ordinary board.
+//
+// Unlisted on purpose. Nothing links here, it is noindexed, and it is left out
+// of sitemap.xml. It does not use Base.astro: no nav, no footer.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import BaseHead from '../components/BaseHead.astro';
+import { ROSTER } from '../scripts/back-rank/lore';
+import { parse } from '../scripts/back-rank/chess';
+
+// A new set of chessmen is a new address, so nobody is left with half of an old one.
+const version = createHash('sha1').update(readFileSync('public/assets/back-rank/men.bin')).digest('hex').slice(0, 8);
+const hobbits = [...'abcdefgh'].map((f, i) => ({ sq: 8 + i, name: ROSTER[parse(`${f}2`)].name }));
+const ORDER = Array.from({ length: 64 }, (_, i) => i);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead
+      title="There and Back Rank"
+      ogTitle="There and Back Rank"
+      description="Chess on the road from the Shire to Mount Doom. One of your pawns has the Ring."
+      path="/there-and-back-rank"
+      robots="noindex, nofollow"
+      image="/assets/back-rank/preview.jpg"
+    />
+    <meta name="theme-color" content="#0b0c10" />
+    <link rel="preload" href="/assets/back-rank/rank-uncial.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body data-stage="loading">
+    <script is:inline>
+      // Decided before the first paint, so the flat board never flashes up first.
+      (() => {
+        const flat = new URLSearchParams(location.search).has('flat');
+        if (!flat && document.createElement('canvas').getContext('webgl2')) document.documentElement.classList.add('three');
+      })();
+    </script>
+    <canvas id="field" data-men={`/assets/back-rank/men.bin?${version}`} aria-hidden="true"></canvas>
+
+    <main>
+      <div class="loading" data-when="loading" aria-label="Loading"><i></i></div>
+
+      <section class="title" data-when="title" hidden>
+        <h1>There and <span>Back Rank</span></h1>
+        <p>Chess, on the road from the Shire to Mount Doom. One of your pawns has the Ring. Get it to the last rank and the war is over.</p>
+        <button type="button" class="big" data-do="resume" hidden>Carry on with your game</button>
+        <div class="foes" role="group" aria-label="Play against">
+          <span>Play against</span>
+          <button type="button" class="big" data-do="sauron" data-level="0">Grishnákh <small>easy</small></button>
+          <button type="button" class="big" data-do="sauron" data-level="1">the Witch-king <small>medium</small></button>
+          <button type="button" class="big" data-do="sauron" data-level="2">Sauron <small>hard</small></button>
+        </div>
+        <div class="others">
+          <button type="button" data-do="two">Two players, one board</button>
+          <button type="button" data-do="tale">Watch the Immortal Game</button>
+        </div>
+      </section>
+
+      <section class="choose" data-when="choose" hidden>
+        <h2 tabindex="-1">Who carries the Ring?</h2>
+        <p class="hush" hidden>Whoever has the East, look away.</p>
+        <p>
+          It is ordinary chess with one thing added. If this pawn reaches the eighth rank, the Ring goes in the fire and the West wins there and then.
+          If it is taken, Sauron gets the Ring<span class="alone">, and he will think a good deal harder</span>. Checkmate still ends it for either side.
+        </p>
+        <div class="hobbits">
+          {hobbits.map((h) => <button type="button" data-sq={h.sq} aria-pressed="false">{h.name}</button>)}
+        </div>
+        <button type="button" class="big" data-do="give" disabled>Pick somebody</button>
+      </section>
+
+      <section class="play" data-when="play ending">
+        <p class="herald" aria-live="polite"></p>
+        <div class="tools" data-when="play">
+          <button type="button" class="war" data-do="wear">Put on the Ring</button>
+          <button type="button" class="war solo" data-do="counsel">Ask Gandalf</button>
+          <button type="button" class="war" data-do="back">Take it back</button>
+          <button type="button" class="told" data-do="pause">Pause</button>
+          <button type="button" class="deep" data-do="above" aria-pressed="false">From above</button>
+          <button type="button" data-do="sound" aria-pressed="true">Sound is on</button>
+          <button type="button" data-do="title">Leave</button>
+        </div>
+        <ol class="sheet" data-when="play" aria-label="Moves so far" tabindex="0"></ol>
+      </section>
+
+      <div class="squares" data-when="play" role="group" aria-label="The board. Use the arrow keys to move around it." hidden>
+        {ORDER.map((i) => <button type="button" tabindex={i === 12 ? 0 : -1} style={`--f:${i % 8};--r:${7 - (i >> 3)}`} class={(i + (i >> 3)) % 2 ? 'light' : 'shade'}></button>)}
+      </div>
+
+      <div class="who" aria-hidden="true" hidden></div>
+
+      <section class="end" data-when="end" hidden>
+        <h2 tabindex="-1"></h2>
+        <p></p>
+        <button type="button" class="big" data-do="undo">Take it back</button>
+        <button type="button" class="big" data-do="again">Play again</button>
+        <div class="others">
+          <button type="button" data-do="copy">Copy the moves</button>
+          <button type="button" data-do="title">Back to the start</button>
+        </div>
+      </section>
+
+      <dialog class="promote" aria-label="Promote to">
+        <form method="dialog">
+          <p>Mount Doom, but no Ring. What will they be instead?</p>
+          <button value="5" class="big">A queen</button>
+          <button value="4">A rook</button>
+          <button value="3">A bishop</button>
+          <button value="2">A knight</button>
+        </form>
+      </dialog>
+      <dialog class="wear" aria-label="Put on the Ring">
+        <form method="dialog">
+          <p>You can do this once. Nothing can take the Ring-bearer on the next enemy move. After that, he knows exactly who has it, and he will come for them.</p>
+          <button type="button" class="big" data-do="puton">Put it on</button>
+          <button>Leave it in the pocket</button>
+        </form>
+      </dialog>
+      <noscript><p class="bare">The board needs JavaScript turned on.</p></noscript>
+    </main>
+
+    <script>
+      import { start } from '../scripts/back-rank/game';
+      start(!document.documentElement.classList.contains('three'));
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  @font-face {
+    font-family: 'Rank Uncial';
+    src: url('/assets/back-rank/rank-uncial.woff2') format('woff2');
+    font-display: block;
+  }
+  body[data-stage] {
+    --night: #0b0c10;
+    --bone: #efe5cf;
+    --dim: #c3b79f;
+    --gold: #f0b354;
+    --ember: #ff8a3c;
+    --edge: clamp(18px, 4vw, 56px);
+    margin: 0;
+    background: var(--night);
+    color: var(--bone);
+    font: 400 17px/1.5 'Palatino Linotype', Palatino, 'Book Antiqua', 'URW Palladio L', Georgia, serif;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  body[data-stage] [hidden] { display: none !important; }
+  #field { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; outline: 0; display: none; }
+  .three #field { display: block; }
+  #field.point { cursor: pointer; }
+  body[data-stage] main { position: fixed; inset: 0; pointer-events: none; }
+  body[data-stage] :is(button, dialog, .sheet) { pointer-events: auto; }
+
+  body[data-stage] button {
+    font: inherit;
+    color: var(--bone);
+    background: none;
+    border: 0;
+    padding: 9px 0;
+    min-height: 44px;
+    cursor: pointer;
+    text-align: left;
+    text-underline-offset: .28em;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: rgb(239 229 207 / .34);
+    transition: color .16s, text-decoration-color .16s;
+  }
+  body[data-stage] button:hover:not(:disabled) { color: var(--gold); text-decoration-color: currentColor; }
+  body[data-stage] button:disabled { opacity: .42; cursor: default; text-decoration-color: transparent; }
+  body[data-stage] :focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 2px; }
+  body[data-stage] :is(h1, h2):focus { outline: 0; }
+  body[data-stage] .big {
+    font-family: 'Rank Uncial', Palatino, serif;
+    font-size: clamp(25px, 2.5vw, 34px);
+    line-height: 1.1;
+    text-decoration-thickness: 2px;
+    text-underline-offset: .3em;
+  }
+  .big small { font: italic 16px/1 Palatino, 'Palatino Linotype', Georgia, serif; color: var(--dim); display: inline-block; margin-left: .3em; }
+  body :is(h1, h2) {
+    font-family: 'Rank Uncial', Palatino, serif;
+    font-weight: 400;
+    letter-spacing: 0;
+    margin: 0;
+    color: var(--bone);
+    text-wrap: balance;
+  }
+  body p { margin: 0; }
+
+  .loading { position: absolute; left: 50%; top: 50%; width: min(220px, 50vw); height: 2px; margin-left: calc(min(220px, 50vw) / -2); background: rgb(239 229 207 / .14); }
+  .loading i { display: block; height: 100%; background: var(--gold); transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s; }
+
+  /* ---------- the way in ---------- */
+  .title, .choose, .end {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    padding: 90px var(--edge) calc(clamp(18px, 4vh, 44px) + env(safe-area-inset-bottom));
+  }
+  .title { right: 0; background: linear-gradient(to top, rgb(8 9 12 / .82), rgb(8 9 12 / .5) 45%, transparent); opacity: 0; transition: opacity 1.4s .5s; }
+  .up .title { opacity: 1; }
+  .title h1 { font-size: clamp(54px, min(11vw, 19vh), 172px); line-height: .92; margin-left: -.03em; text-shadow: 0 2px 40px rgb(0 0 0 / .5); }
+  .title h1 span { white-space: nowrap; }
+  .title > p { max-width: 35em; margin: 18px 0 14px; font-size: clamp(17px, 1.4vw, 20px); }
+  .foes { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px clamp(20px, 2.6vw, 40px); }
+  .foes > span { color: var(--dim); }
+  .others { display: flex; flex-wrap: wrap; gap: 0 28px; margin-top: 2px; }
+
+  .choose { top: 0; width: min(430px, 42vw); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding-block: 24px; background: linear-gradient(to right, rgb(8 9 12 / .84), rgb(8 9 12 / .6) 62%, transparent); }
+  .choose h2, .end h2 { font-size: clamp(38px, 4vw, 60px); line-height: 1; margin-bottom: 16px; }
+  .choose .hush { font-style: italic; color: var(--gold); margin-bottom: 8px; }
+  [data-mode="two"] .alone, [data-mode="two"] .solo { display: none; }
+  .hobbits { display: grid; grid-template-columns: auto auto; gap: 0 24px; margin: 14px 0 10px; }
+  body[data-stage] .hobbits button { text-decoration-color: transparent; padding: 7px 0; }
+  body[data-stage] .hobbits button[aria-pressed="true"] { color: var(--gold); text-decoration-color: currentColor; }
+
+  /* ---------- the game ---------- */
+  .play { position: absolute; inset: auto 0 0; padding: 70px var(--edge) calc(10px + env(safe-area-inset-bottom)); box-sizing: border-box; background: linear-gradient(to top, rgb(8 9 12 / .8), rgb(8 9 12 / .42) 55%, transparent); }
+  .herald { font-size: clamp(18px, 1.55vw, 22px); line-height: 1.4; max-width: 34em; min-height: 1.4em; text-shadow: 0 1px 10px rgb(0 0 0 / .8); transition: opacity .17s; text-wrap: pretty; }
+  .herald.off { opacity: 0; }
+  .tools { display: flex; flex-wrap: wrap; gap: 0 26px; font-size: 16px; margin-top: 2px; }
+  [data-mode="tale"] .war, body:not([data-mode="tale"]) .told { display: none; }
+  body[data-stage] .sheet {
+    position: absolute;
+    right: var(--edge);
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    margin: 0;
+    padding: 6px 6px 4px 60px;
+    background: linear-gradient(to left, rgb(8 9 12 / .74) 45%, transparent);
+    max-height: min(38vh, 330px);
+    overflow-y: auto;
+    list-style: none;
+    counter-reset: n;
+    font-size: 16px;
+    line-height: 1.55;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(239 229 207 / .3) transparent;
+    text-shadow: 0 1px 8px rgb(0 0 0 / .9);
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  .sheet li { counter-increment: n; display: grid; grid-template-columns: 2em 4.4em 4.4em; margin: 0; }
+  .sheet li::before { content: counter(n) '.'; color: var(--dim); }
+
+  .who { position: absolute; left: 0; top: 0; padding: 4px 11px 5px; font-size: 16px; line-height: 1.3; white-space: nowrap; background: rgb(12 12 16 / .86); border-radius: 2px; }
+
+  /* ---------- how it ends ---------- */
+  .end { right: 0; background: linear-gradient(to top, rgb(8 9 12 / .86), rgb(8 9 12 / .5) 55%, transparent); animation: rise 1.2s both; }
+  .end h2 { font-size: clamp(44px, 7vw, 108px); }
+  .end p { max-width: 36em; font-size: clamp(17px, 1.5vw, 21px); margin-bottom: 14px; }
+  .end .big { margin-right: 34px; }
+  @keyframes rise { from { opacity: 0; } }
+
+  body[data-stage] dialog { border: 0; padding: 26px 30px 18px; max-width: min(400px, calc(100vw - 84px)); color: var(--bone); background: #15151a; box-shadow: 0 24px 90px rgb(0 0 0 / .7); border-radius: 3px; }
+  body[data-stage] dialog::backdrop { background: rgb(6 7 9 / .55); }
+  dialog form { display: flex; flex-direction: column; align-items: flex-start; }
+  dialog p { margin-bottom: 10px !important; }
+
+  /* ---------- the plain board ---------- */
+  .three .squares { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html:not(.three) .squares {
+    --s: min(calc((100vw - 32px) / 8), calc((100svh - 210px) / 8), 78px);
+    position: absolute;
+    left: 50%;
+    top: 14px;
+    width: calc(var(--s) * 8);
+    height: calc(var(--s) * 8);
+    transform: translateX(-50%);
+  }
+  html:not(.three) .squares button {
+    position: absolute;
+    left: calc(var(--f) * var(--s));
+    top: calc(var(--r) * var(--s));
+    width: var(--s);
+    height: var(--s);
+    min-height: 0;
+    padding: 0;
+    text-align: center;
+    text-decoration: none;
+    font: calc(var(--s) * .78)/1 'Apple Symbols', 'Segoe UI Symbol', 'Noto Sans Symbols 2', serif;
+    color: #fffaf0;
+    text-shadow: 0 0 2px #000, 0 1px 3px #000;
+  }
+  html:not(.three) .squares .light { background: #8d8468; }
+  html:not(.three) .squares .shade { background: #4d5340; }
+  html:not(.three) .squares button.dark { color: #17130f; text-shadow: 0 0 2px #e7b277; }
+  html:not(.three) .squares button.ring { color: #ffd27a; }
+  html:not(.three) .squares [data-mark="1"] { box-shadow: inset 0 0 0 4px rgb(240 179 84 / .75); }
+  html:not(.three) .squares [data-mark="2"], html:not(.three) .squares [data-mark="5"] { box-shadow: inset 0 0 0 5px #ff6a2a; }
+  html:not(.three) .squares [data-mark="3"] { box-shadow: inset 0 0 0 99px rgb(240 179 84 / .22); }
+  html:not(.three) .squares [data-mark="4"] { box-shadow: inset 0 0 0 5px var(--bone); }
+  html:not(.three) .squares [data-mark="6"] { box-shadow: inset 0 0 0 5px #8fd0ec; }
+  html:not(.three) .deep { display: none; }
+
+  @media (max-width: 760px) {
+    .title h1 { font-size: min(19.5vw, 96px); }
+    .title { padding-top: 130px; }
+    .foes { flex-direction: column; gap: 0; }
+    .choose { top: auto; width: 100%; padding-top: 80px; background: linear-gradient(to top, rgb(8 9 12 / .92), rgb(8 9 12 / .74) 72%, transparent); }
+    .choose h2 { font-size: 40px; margin-bottom: 8px; }
+    .choose p { font-size: 16px; line-height: 1.42; }
+    .hobbits { margin: 8px 0 2px; }
+    body[data-stage] .sheet { display: none; }
+    .tools { gap: 0 20px; font-size: 16px; }
+  }
+  @media (max-height: 560px) and (min-width: 761px) {
+    .title h1 { font-size: 15vh; }
+    .title > p { margin: 8px 0 2px; }
+    .play { padding-top: 30px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .title, .end, .herald { transition: none; animation: none; }
+  }
+</style>
