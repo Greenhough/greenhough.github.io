@@ -210,6 +210,11 @@ export async function start(flat: boolean) {
     }
     if (mode === 'tale') return;
     if (mode === 'two') {
+      await wait(calm ? 200 : 550);
+      if (id !== turnId) return;
+      seat();
+      await stage.swing();
+      if (id !== turnId) return;
       busy = false;
       draw();
       return;
@@ -220,6 +225,15 @@ export async function start(flat: boolean) {
       draw();
     }
   }
+  /** With two playing, the board is seen from the side of whoever is to move. */
+  let east = false;
+  function seat() {
+    east = mode === 'two' && war.board.turn === BLACK;
+    stage.seat(mode === 'two', east);
+    $('.squares').classList.toggle('east', east);
+    $('[data-do="above"]').setAttribute('aria-pressed', 'false');
+  }
+
   // Somebody promoted is a new figure on the stage, so they go by a new number.
   const relabel = (p: Placing[]) => p.map((x) => (war.men.find((s) => s.home === x.id)!.piece & 7) !== 1 && [1, 6].includes(x.id >> 4) ? { ...x, id: x.id + 1000 } : x);
 
@@ -330,6 +344,7 @@ export async function start(flat: boolean) {
     mode = m;
     level = l;
     page.dataset.mode = m;
+    seat();
     stage.arrange(placings(war), true);
     stage.shadow(0.4);
     draw();
@@ -372,6 +387,7 @@ export async function start(flat: boolean) {
     if (war.worn) stage.wear(out(war.ring));
     toldEye = true;
     stageIs('play');
+    seat();
     stage.show('play', 1.3);
     say('Back where you left it.');
     busy = false;
@@ -384,6 +400,7 @@ export async function start(flat: boolean) {
     const id = turnId;
     mode = 'tale';
     page.dataset.mode = 'tale';
+    seat();
     stage.arrange(placings(war), true);
     stage.shadow(0.35);
     stageIs('play');
@@ -498,6 +515,10 @@ export async function start(flat: boolean) {
       stage.unwear();
       stage.arrange(relabel(placings(war)));
       if (mode === 'sauron') stage.carries(war.ring >= 0 ? out(war.ring) : -1, true);
+      if (mode === 'two') {
+        seat();
+        stage.swing();
+      }
       save();
       say('Taken back.');
       draw();
@@ -593,9 +614,10 @@ export async function start(flat: boolean) {
     });
     b.addEventListener('click', () => press(i));
     b.addEventListener('keydown', (e) => {
-      const d = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: 8, ArrowDown: -8 } as Record<string, number>)[e.key];
-      if (!d) return;
+      const d0 = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: 8, ArrowDown: -8 } as Record<string, number>)[e.key];
+      if (!d0) return;
       e.preventDefault();
+      const d = east ? -d0 : d0;
       if (Math.abs(d) === 1 && i >> 3 !== (i + d) >> 3) return;
       const next = squares[i + d];
       if (!next) return;
