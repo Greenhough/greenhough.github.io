@@ -75,3 +75,15 @@ const ogImage = new URL(image, Astro.site).href;
   gtag('js', new Date());
   gtag('config', 'G-NSHF44RF80');
 </script>
+
+<!-- Microsoft Clarity (heatmaps and visit recordings), set up from Bing Webmaster
+     Tools. Live domain only. /privacy describes it, so keep the two in step. -->
+<script is:inline>
+  if (/^(www\.)?evangreenhough\.com$/.test(location.hostname)) {
+    window.clarity = window.clarity || function () { (window.clarity.q = window.clarity.q || []).push(arguments); };
+    var clarityTag = document.createElement('script');
+    clarityTag.async = true;
+    clarityTag.src = 'https://www.clarity.ms/tag/zyc6qq2m91?ref=bwt';
+    document.head.appendChild(clarityTag);
+  }
+</script>

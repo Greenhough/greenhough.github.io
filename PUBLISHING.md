@@ -264,6 +264,7 @@ Do not hand-maintain any of this:
 - The `/work` and `/writing` listings.
 - `sitemap.xml`, built from the collections by `src/pages/sitemap.xml.ts`.
 - The `<title>`, meta description, canonical URL and all Open Graph and Twitter tags.
+- The Microsoft Clarity tag (`zyc6qq2m91`), also in `src/components/BaseHead.astro` and described on `/privacy`
 - The Google Analytics tag (`G-NSHF44RF80`), which is in `src/components/BaseHead.astro`
   and therefore on every page. It also anchors Search Console verification, so do
   not remove it.
