@@ -229,7 +229,7 @@ export async function start(flat: boolean) {
   let east = false;
   function seat() {
     east = mode === 'two' && war.board.turn === BLACK;
-    stage.seat(mode === 'two', east);
+    stage.seat(east);
     $('.squares').classList.toggle('east', east);
     $('[data-do="above"]').setAttribute('aria-pressed', 'false');
   }
