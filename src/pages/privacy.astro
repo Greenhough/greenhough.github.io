@@ -1,0 +1,36 @@
+---
+import Base from '../layouts/Base.astro';
+
+// Keep this true: update it whenever the site starts loading or collecting
+// something new (see src/components/BaseHead.astro).
+const DESCRIPTION = 'What evangreenhough.com collects when you visit, and who collects it.';
+---
+
+<Base
+  title="Privacy | Evan Greenhough"
+  ogTitle="Privacy | Evan Greenhough"
+  description={DESCRIPTION}
+  path="/privacy"
+>
+  <header class="page-head">
+    <h1 class="page-title">Privacy</h1>
+    <p class="page-intro">Last updated December 24, 2026.</p>
+  </header>
+
+  <div class="prose">
+    <p>This is my personal site. There are no accounts and no ads. I use two tools to see how it gets used, and both set cookies in your browser.</p>
+
+    <h2>Google Analytics</h2>
+    <p>Google Analytics counts visits and shows which pages get read. It records things like the pages you view, the site that sent you here, your approximate location, and your device and browser. Google handles this data under the <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy Policy</a>.</p>
+
+    <h2>Microsoft Clarity</h2>
+    <p>Microsoft Clarity shows how people use the pages: where they click, how far they scroll and how they move around, including recordings of visits. What you type into a box is hidden from the recordings.</p>
+    <p>Microsoft collects or receives personal data through Clarity and may also use it for its own purposes, including advertising. The <a href="https://privacy.microsoft.com/en-us/privacystatement" rel="noopener">Microsoft Privacy Statement</a> explains how.</p>
+
+    <h2>Opting out</h2>
+    <p>Block cookies in your browser, or use a content blocker that stops google-analytics.com and clarity.ms. Google also has an <a href="https://tools.google.com/dlpage/gaoptout" rel="noopener">opt-out browser add-on</a>. The site works the same without them.</p>
+
+    <h2>Questions</h2>
+    <p>Email <a href="mailto:hi@evangreenhough.com">hi@evangreenhough.com</a>.</p>
+  </div>
+</Base>
