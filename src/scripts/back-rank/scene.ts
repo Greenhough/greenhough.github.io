@@ -278,6 +278,8 @@ export async function createScene(o: Options) {
   let stiff = 2.2;
   let chooseAt = 4;
   let free = false;
+  let east = false, table = false; // which side you are sitting on, and whether two of you are
+  let swings = 0;
   let fromAbove = false, book = 0; // how much the men have turned into drawings
 
   function frameFor(v: View): Partial<typeof goal> & { aim: THREE.Vector3 } {
@@ -297,8 +299,10 @@ export async function createScene(o: Options) {
         // Near enough that the first rank just fits across.
         const fov = tall ? 50 : 47;
         const across = Math.tan((fov * Math.PI) / 360) * camera.aspect;
-        const far = clamp(4.75 / across + 3.4, 12.4, 24);
-        return { yaw: tall ? -0.07 : 0, pitch: tall ? 0.74 : 0.56, far, aim: new THREE.Vector3(0, 0, tall ? 0.1 : -0.3), fov, shift: tall ? 0.075 : 0.012 };
+        const far = clamp(4.75 / across + 3.4, 12.4, 24) * (table ? 1.05 : 1);
+        // With two at the table it is a little higher, and the same for both.
+        const pitch = table ? (tall ? 0.8 : 0.6) : tall ? 0.74 : 0.56;
+        return { yaw: (east ? Math.PI : 0) + (tall ? -0.07 : 0), pitch, far, aim: new THREE.Vector3(0, 0, (tall ? 0.1 : -0.3) * (east ? -1 : 1)), fov, shift: tall ? 0.075 : table ? 0.022 : 0.012 };
       }
       case 'west':
         return { yaw: Math.PI - (tall ? 0.24 : 0.5), pitch: 0.16, far: 9, aim: new THREE.Vector3(0, 1.2, 0), fov: tall ? 58 : 50, shift: 0 };
@@ -312,6 +316,7 @@ export async function createScene(o: Options) {
     }
   }
   function show(v: View, speed = 2.2) {
+    swings++;
     view = v;
     stiff = speed;
     free = v === 'play';
@@ -321,6 +326,25 @@ export async function createScene(o: Options) {
     // The short way round.
     while (goal.yaw - cam.yaw > Math.PI) cam.yaw += Math.PI * 2;
     while (goal.yaw - cam.yaw < -Math.PI) cam.yaw -= Math.PI * 2;
+  }
+  /** Round to the other side of the table, and back to the usual height. */
+  async function swing() {
+    if (o.calm) return show('play', 3);
+    show('play', 9);
+    const mine = swings;
+    free = false;
+    const a = { ...cam, aim: cam.aim.clone() }, b = { ...goal, aim: goal.aim.clone() };
+    // The nearest way, or always the same way when it is half a turn.
+    let turn = b.yaw - a.yaw;
+    if (turn < -Math.PI + 0.4) turn += Math.PI * 2;
+    cam.yaw = a.yaw = b.yaw - turn;
+    await tween(1900, (t) => {
+      if (mine !== swings) return;
+      for (const k of ['yaw', 'pitch', 'far', 'fov', 'shift'] as const) goal[k] = cam[k] = lerp(a[k], b[k], t);
+      goal.aim.lerpVectors(a.aim, b.aim, t);
+      cam.aim.copy(goal.aim);
+    });
+    if (mine === swings) free = true;
   }
   const spot = new THREE.Vector3();
   function place(dt: number, t: number) {
@@ -543,6 +567,7 @@ export async function createScene(o: Options) {
       m.mesh.visible = b < 0.99;
       m.mesh.scale.setScalar(Math.max(0.01, 1 - b));
       m.token.group.position.copy(m.mesh.position).setY(0.03 + m.mesh.position.y * 0.5);
+      m.token.group.rotation.y = cam.yaw; // the right way up for whoever is looking
       m.token.show(b * (1 - m.skin.uGone.value), m.skin.uRing.value);
     }
     // Close to it, or facing the dawn, there is glare enough already.
@@ -596,13 +621,18 @@ export async function createScene(o: Options) {
     get view() {
       return view;
     },
-    recentre: () => show('play', 3),
+    /** Who is sitting where. It takes effect the next time the board is shown. */
+    seat(two: boolean, black: boolean) {
+      table = two;
+      east = black;
+    },
+    swing,
     /** From above, the way it is in books. Again to come back. */
     overhead() {
       const up = fromAbove;
       show('play', 3.5);
       fromAbove = !up;
-      if (!up) Object.assign(goal, { pitch: 1.5, yaw: 0, shift: 0.0, far: goal.far * 0.98, aim: new THREE.Vector3(0, 0, 0) });
+      if (!up) Object.assign(goal, { pitch: 1.5, yaw: east ? Math.PI : 0, shift: 0.0, far: goal.far * 0.98, aim: new THREE.Vector3(0, 0, 0) });
       return !up;
     },
     /** Which files count when a click could be a man or the square behind him. */

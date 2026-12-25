@@ -249,6 +249,7 @@ const ORDER = Array.from({ length: 64 }, (_, i) => i);
     text-shadow: 0 1px 8px rgb(0 0 0 / .9);
     font-variant-numeric: lining-nums tabular-nums;
   }
+  body[data-stage] .sheet:empty { display: none; }
   .sheet li { counter-increment: n; display: grid; grid-template-columns: 2em 4.4em 4.4em; margin: 0; }
   .sheet li::before { content: counter(n) '.'; color: var(--dim); }
 
@@ -291,6 +292,7 @@ const ORDER = Array.from({ length: 64 }, (_, i) => i);
     color: #fffaf0;
     text-shadow: 0 0 2px #000, 0 1px 3px #000;
   }
+  html:not(.three) .squares.east button { left: calc((7 - var(--f)) * var(--s)); top: calc((7 - var(--r)) * var(--s)); }
   html:not(.three) .squares .light { background: #8d8468; }
   html:not(.three) .squares .shade { background: #4d5340; }
   html:not(.three) .squares button.dark { color: #17130f; text-shadow: 0 0 2px #e7b277; }
