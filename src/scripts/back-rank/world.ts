@@ -7,7 +7,7 @@ export const DOOM = new THREE.Vector3(-25, -26, -84);
 export const DOOM_TOP = new THREE.Vector3(-25, -2.2, -84);
 export const TOWER = new THREE.Vector3(15.5, -25, -58);
 /** It stands taller in the opening shot than it does over the board. */
-export const TOWER_TALL = 31, TOWER_PLAY = 17.6;
+export const TOWER_TALL = 31, TOWER_PLAY = 12;
 export const EYE = new THREE.Vector3(TOWER.x, TOWER.y + 1.004 * TOWER_PLAY, TOWER.z);
 export const CITY = new THREE.Vector3(-9.5, -26, 60);
 

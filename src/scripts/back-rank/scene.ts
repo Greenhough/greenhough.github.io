@@ -278,7 +278,7 @@ export async function createScene(o: Options) {
   let stiff = 2.2;
   let chooseAt = 4;
   let free = false;
-  let east = false, table = false; // which side you are sitting on, and whether two of you are
+  let east = false; // which side you are sitting on
   let swings = 0;
   let fromAbove = false, book = 0; // how much the men have turned into drawings
 
@@ -297,12 +297,12 @@ export async function createScene(o: Options) {
       }
       case 'play': {
         // Near enough that the first rank just fits across.
-        const fov = tall ? 50 : 47;
+        const fov = 50;
         const across = Math.tan((fov * Math.PI) / 360) * camera.aspect;
-        const far = clamp(4.75 / across + 3.4, 12.4, 24) * (table ? 1.05 : 1);
-        // With two at the table it is a little higher, and the same for both.
-        const pitch = table ? (tall ? 0.8 : 0.6) : tall ? 0.74 : 0.56;
-        return { yaw: (east ? Math.PI : 0) + (tall ? -0.07 : 0), pitch, far, aim: new THREE.Vector3(0, 0, (tall ? 0.1 : -0.3) * (east ? -1 : 1)), fov, shift: tall ? 0.075 : table ? 0.022 : 0.012 };
+        const far = clamp(4.75 / across + 3.4, 12.6, 25);
+        // High enough to see a pawn over whoever is standing in front of him.
+        const pitch = tall ? 0.82 : 0.7;
+        return { yaw: (east ? Math.PI : 0) + (tall ? -0.07 : 0), pitch, far, aim: new THREE.Vector3(0, 0, (tall ? 0.1 : -0.3) * (east ? -1 : 1)), fov, shift: tall ? 0.075 : 0.03 };
       }
       case 'west':
         return { yaw: Math.PI - (tall ? 0.24 : 0.5), pitch: 0.16, far: 9, aim: new THREE.Vector3(0, 1.2, 0), fov: tall ? 58 : 50, shift: 0 };
@@ -377,37 +377,40 @@ export async function createScene(o: Options) {
   const at = new THREE.Vector2();
   const flat = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const hit = new THREE.Vector3();
+  const box = new THREE.Box3();
   function under(x: number, y: number) {
     const r = canvas.getBoundingClientRect();
     at.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(at, camera);
-    // A man's outline is wide of what he stands on: boxes first, then the board.
-    let best = -1, near = Infinity;
-    for (const m of men.values()) {
-      if (m.sq < 0 || book > 0.5) continue;
-      const box = m.mesh.geometry.boundingBox!;
-      const c = m.mesh.position;
-      const b = new THREE.Box3(new THREE.Vector3(c.x - 0.25, 0, c.z - 0.25), new THREE.Vector3(c.x + 0.25, c.y + box.max.y * 0.93, c.z + 0.25));
-      const p = ray.ray.intersectBox(b, hit);
-      if (p) {
-        const d = p.distanceTo(ray.ray.origin);
-        if (d < near) {
-          near = d;
-          best = m.sq;
-        }
+    // The shape of him first, then a little slack round it for fingers.
+    const shape: number[] = [], near: number[] = [];
+    if (book <= 0.5) {
+      const all = [...men.values()].filter((m) => m.sq >= 0);
+      const sqOf = new Map(all.map((m) => [m.mesh as THREE.Object3D, m.sq]));
+      for (const h of ray.intersectObjects([...sqOf.keys()], false)) {
+        const sq = sqOf.get(h.object)!;
+        if (!shape.includes(sq)) shape.push(sq);
       }
+      const boxed: [number, number][] = [];
+      for (const m of all) {
+        const c = m.mesh.position;
+        box.min.set(c.x - 0.25, 0, c.z - 0.25);
+        box.max.set(c.x + 0.25, c.y + m.mesh.geometry.boundingBox!.max.y * 0.93, c.z + 0.25);
+        const p = ray.ray.intersectBox(box, hit);
+        if (p) boxed.push([p.distanceTo(ray.ray.origin), m.sq]);
+      }
+      near.push(...boxed.sort((a, b) => a[0] - b[0]).map((b) => b[1]));
     }
     let ground = -1;
     if (ray.ray.intersectPlane(flat, hit) && Math.abs(hit.x) < 4 && Math.abs(hit.z) < 4) ground = Math.floor(hit.x + 4) + Math.floor(4 - hit.z) * 8;
-    return { man: best, ground };
+    return { shape, near, ground };
   }
   /** Where a click could sensibly mean, given the squares in play. */
   let wanted: Set<number> = new Set();
   const resolve = (x: number, y: number) => {
-    const { man, ground } = under(x, y);
-    if (wanted.has(ground) && !wanted.has(man)) return ground;
-    if (wanted.has(man)) return man;
-    return man >= 0 ? man : ground;
+    const { shape, near, ground } = under(x, y);
+    // Whoever cannot be meant does not get in the way of whoever can.
+    return [...shape, ground, ...near].find((sq) => wanted.has(sq)) ?? shape[0] ?? near[0] ?? ground;
   };
   const touches = new Map<number, { x: number; y: number }>();
   let moved = 0, pinch = 0;
@@ -622,8 +625,7 @@ export async function createScene(o: Options) {
       return view;
     },
     /** Who is sitting where. It takes effect the next time the board is shown. */
-    seat(two: boolean, black: boolean) {
-      table = two;
+    seat(black: boolean) {
       east = black;
     },
     swing,
@@ -866,6 +868,15 @@ export async function createScene(o: Options) {
     },
     /** For checking it by machine. */
     probe: () => ({ men: [...men.values()].map((m) => [m.code, m.sq]), view, ratio, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, cam: { ...cam, aim: cam.aim.toArray() } }),
+    /** What a click there would mean, and where on the screen the middle of a man is. */
+    pick: (x: number, y: number) => resolve(x, y),
+    heart(sq: number, up = 0.5) {
+      const m = on(sq)!;
+      const v = m.mesh.position.clone();
+      v.y += m.mesh.geometry.boundingBox!.max.y * up;
+      v.project(camera);
+      return { x: ((v.x + 1) / 2) * canvas.clientWidth, y: ((1 - v.y) / 2) * canvas.clientHeight };
+    },
     /** Where a square is on the screen, in CSS pixels. */
     screen(sq: number) {
       const v = spotOf(sq).project(camera);
