@@ -1,15 +1,17 @@
 // Runs the page: whose turn it is, what is on it, and what to tell the stage.
 import { MARK, type Mark } from './board';
 import { WHITE, BLACK, from, to, promo, isCapture, isCastle, isEp, letter, name, parse, type Move, K } from './chess';
+import { Clock, face, type Kept, type Side } from './clock';
 import { FIRE, IMMORTAL, ROAD_NOTES, ROSTER } from './lore';
 import type { Code } from './men';
 import type { Placing, Stage } from './scene';
 import { createSound } from './sound';
-import { cap, choices, into, nameOf, out, pgn, replay, tell, type War } from './war';
+import { canWin, cap, choices, into, nameOf, out, pgn, replay, takesDraw, tell, type War } from './war';
 import type { Answer, Ask, Level } from './worker';
 
 type Mode = 'sauron' | 'two' | 'tale';
 const FOES = ['Grishnákh', 'the Witch-king', 'Sauron'];
+const NO_DRAW = ['Grishnákh laughs at that. Play on.', 'The Witch-king does not do draws. Not from here. Play on.', 'Sauron does not answer, which is a no. Play on.'];
 const TINT: Record<string, string> = { c1: '#7d838a', f1: '#e6dfd0', c8: '#57525a' };
 const SAVE = 'back-rank';
 // The solid ones for both sides, and never as emoji.
@@ -42,6 +44,8 @@ export async function start(flat: boolean) {
   let counsel: Move = 0;
   let toldEye = false;
   let offered = -1;
+  let clock: Clock | null = null;
+  let parleyAt = -1; // one offer of a draw a turn
 
   // ---------------------------------------------------------------- Sauron
 
@@ -135,6 +139,10 @@ export async function start(flat: boolean) {
 
     const back = $<HTMLButtonElement>('[data-do="back"]'), ringer = $<HTMLButtonElement>('[data-do="wear"]'), adv = $<HTMLButtonElement>('[data-do="counsel"]');
     back.disabled = busy || line.length === 0;
+    const mine_ = !busy && you() && !war.end;
+    $<HTMLButtonElement>('[data-do="resign"]').disabled = !mine_;
+    $<HTMLButtonElement>('[data-do="draw"]').disabled = !mine_ || parleyAt === line.length;
+    tick();
     ringer.hidden = war.lostAt >= 0;
     ringer.disabled = busy || wornAt >= 0 || war.board.turn !== WHITE || war.ring < 0 || !!war.end;
     adv.disabled = busy || war.board.turn !== WHITE || !!war.end;
@@ -143,16 +151,69 @@ export async function start(flat: boolean) {
   const who = (s: War['men'][number]) => `${cap(nameOf(s))}, ${KINDS[letter(s.piece).toUpperCase()]}`;
   const gloom = (score: number) => stage.shadow(score >= 0 ? 0.45 - 0.45 * Math.tanh(score / 520) : 0.45 + 0.5 * Math.tanh(-score / 520));
 
+  // ---------------------------------------------------------------- the clock
+
+  const faces = all('.clocks > div');
+  function tick() {
+    if (!clock) return;
+    faces.forEach((el) => {
+      const side = +el.dataset.side! as Side;
+      const ms = clock!.time(side), text = face(ms), b = el.querySelector('b')!;
+      if (b.textContent !== text) b.textContent = text;
+      el.classList.toggle('on', !war.end && war.board.turn >> 3 === side);
+      el.classList.toggle('low', ms < 10_000);
+    });
+  }
+  function wind(c: Clock | null) {
+    clock = c;
+    page.toggleAttribute('data-clock', !!c);
+    for (const el of faces) el.querySelector('span')!.textContent = mode === 'two' ? (el.dataset.side === '0' ? 'The West' : 'The East') : el.dataset.side === '0' ? 'You' : cap(FOES[level]);
+    tick();
+  }
+  /** The board is somebody's again, and so is the time. */
+  function ready() {
+    busy = false;
+    clock?.start((war.board.turn >> 3) as Side);
+    draw();
+  }
+  /** Whether whoever is to move has run out. If they have, that is the end of it. */
+  function fell() {
+    if (!clock || clock.running === -1 || clock.time(clock.running) > 0) return false;
+    const late = clock.running;
+    if (!canWin(war.board, late ? WHITE : BLACK)) conclude('spent');
+    else conclude(late ? 'west' : 'east', 'time');
+    return true;
+  }
+  setInterval(() => {
+    if (!fell()) tick();
+  }, 100);
+  /** It ends without a move: by hand, by agreement, or by the clock. */
+  function conclude(end: War['end'], how?: War['how']) {
+    turnId++;
+    clock?.stop();
+    for (const d of all<HTMLDialogElement>('dialog[open]')) d.close();
+    chosen = -1;
+    counsel = 0;
+    if (war.worn) stage.unwear();
+    war = { ...war, end, how };
+    return finish();
+  }
+
   // ---------------------------------------------------------------- saving
 
   const save = () => {
     try {
       if (mode === 'tale') return;
       if (war.end || !line.length) localStorage.removeItem(SAVE);
-      else localStorage.setItem(SAVE, JSON.stringify({ mode, level, line, bearer, wornAt }));
+      else localStorage.setItem(SAVE, JSON.stringify({ mode, level, line, bearer, wornAt, clock }));
     } catch { /* private window: the game just is not kept */ }
   };
-  const saved = (): { mode: Mode; level: Level; line: Move[]; bearer: number; wornAt: number } | null => {
+  /** Leaving in the middle of a think does not give the time back. */
+  const keep = () => {
+    if (page.dataset.stage === 'play' && line.length) save();
+  };
+  addEventListener('pagehide', keep);
+  const saved = (): { mode: Mode; level: Level; line: Move[]; bearer: number; wornAt: number; clock?: Kept | null } | null => {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE) ?? 'null');
       if (!s) return null;
@@ -166,6 +227,8 @@ export async function start(flat: boolean) {
   // ---------------------------------------------------------------- moving
 
   async function play(m: Move, note?: string) {
+    if (fell()) return;
+    clock?.press((war.board.turn >> 3) as Side);
     const id = turnId;
     busy = true;
     hovered(-1);
@@ -215,15 +278,11 @@ export async function start(flat: boolean) {
       seat();
       await stage.swing();
       if (id !== turnId) return;
-      busy = false;
-      draw();
+      ready();
       return;
     }
     if (war.board.turn === BLACK) await answer();
-    else {
-      busy = false;
-      draw();
-    }
+    else ready();
   }
   /** With two playing, the board is seen from the side of whoever is to move. */
   let east = false;
@@ -231,7 +290,6 @@ export async function start(flat: boolean) {
     east = mode === 'two' && war.board.turn === BLACK;
     stage.seat(east);
     $('.squares').classList.toggle('east', east);
-    $('[data-do="above"]').setAttribute('aria-pressed', 'false');
   }
 
   // Somebody promoted is a new figure on the stage, so they go by a new number.
@@ -242,11 +300,13 @@ export async function start(flat: boolean) {
     busy = true;
     draw();
     stage.stare(null);
+    clock?.start(1);
+    const spend = clock?.budget(1) ?? Infinity;
     const t0 = performance.now();
     const strength = Math.min(3, level + (war.lostAt >= 0 ? 1 : 0)) as Level;
-    const a = await ask({ kind: 'think', line, level: strength, bearer: war.known ? war.ring : -1, hidden: war.worn ? war.ring : -1 });
+    const a = await ask({ kind: 'think', line, level: strength, bearer: war.known ? war.ring : -1, hidden: war.worn ? war.ring : -1, ms: clock ? spend : undefined });
     // Long enough to read what just happened.
-    await wait(Math.max(0, (calm ? 500 : 1150) - (performance.now() - t0)));
+    await wait(Math.max(0, Math.min(calm ? 500 : 1150, spend) - (performance.now() - t0)));
     if (id !== turnId) return;
     gloom(a.score);
     await play(a.move);
@@ -283,8 +343,9 @@ export async function start(flat: boolean) {
     if (go.length) {
       let m = go[0];
       if (go.length > 1 && war.ring !== from(m)) {
+        const id = turnId;
         const k = await promotion();
-        if (!k) return;
+        if (!k || id !== turnId) return;
         m = go.find((x) => promo(x) === k)!;
       }
       play(m);
@@ -312,6 +373,20 @@ export async function start(flat: boolean) {
     });
   }
 
+  /** A question with two answers. Escape is the second one. */
+  function parley(text: string, yes: string, no: string) {
+    const d = $<HTMLDialogElement>('.parley');
+    d.querySelector('p')!.textContent = text;
+    const [a, b] = d.querySelectorAll('button');
+    a.textContent = yes;
+    b.textContent = no;
+    return new Promise<boolean>((done) => {
+      d.returnValue = '';
+      d.showModal();
+      d.addEventListener('close', () => done(d.returnValue === 'yes'), { once: true });
+    });
+  }
+
   // ---------------------------------------------------------------- beginnings
 
   function clear() {
@@ -319,12 +394,12 @@ export async function start(flat: boolean) {
     line = [];
     wornAt = -1;
     bearer = -1;
-    chosen = cursor = offered = -1;
+    chosen = cursor = offered = parleyAt = -1;
+    wind(null);
     counsel = 0;
     toldEye = false;
     busy = true;
     war = replay([], -1, -1);
-    $('[data-do="above"]').setAttribute('aria-pressed', 'false');
     hovered(-1);
     stage.restore();
     stage.hurry(calm ? 0.5 : 1);
@@ -366,20 +441,22 @@ export async function start(flat: boolean) {
     if (id !== turnId) return;
     await wait(calm ? 100 : 500);
     if (id !== turnId) return;
+    const [base, inc] = $<HTMLSelectElement>('.pace select').value.split('+').map(Number);
+    wind(base ? new Clock(base * 60_000, inc * 1000) : null);
     stageIs('play');
     stage.show('play', 1.3);
     sound.call();
     say(mode === 'two' ? 'Somebody has the Ring. The West moves first.' : `${ROSTER[bearer].name} has the Ring, and only you know it. You are the West. Your move.`);
     await wait(calm ? 100 : 1300);
     if (id !== turnId) return;
-    busy = false;
-    draw();
+    ready();
   }
   function resume() {
     const s = saved();
     if (!s) return;
     clear();
     ({ mode, level, line, bearer, wornAt } = s);
+    wind(s.clock ? Clock.from(s.clock) : null);
     page.dataset.mode = mode;
     war = replay(line, bearer, wornAt);
     stage.arrange(relabel(placings(war)), true);
@@ -390,9 +467,8 @@ export async function start(flat: boolean) {
     seat();
     stage.show('play', 1.3);
     say('Back where you left it.');
-    busy = false;
     if (mode === 'sauron' && war.board.turn === BLACK) answer();
-    draw();
+    else ready();
   }
 
   async function tale() {
@@ -441,24 +517,30 @@ export async function start(flat: boolean) {
     const king = war.men.find((s) => (s.piece & 7) === K && !!(s.piece & 8))!;
     const holder = war.ring >= 0 && bearer >= 0 ? ROSTER[bearer].name : '';
     let head = '', text = '';
+    const foe = cap(FOES[level]);
     if (war.end === 'fire') {
       const steps = war.line.filter((m, i) => !(i % 2) && replay(line.slice(0, i), bearer, -1).ring === from(m)).length;
       head = 'The Ring is in the fire';
       text = `${FIRE[name(bearer)]} It took ${steps} moves from Bree to Mount Doom.`;
       await stage.destroy(out(war.ring));
     } else if (war.end === 'west') {
-      head = 'Checkmate';
-      text = mode === 'tale'
+      head = war.how === 'resign' ? 'The East resigns' : war.how === 'time' ? 'Out of time' : 'Checkmate';
+      text = war.how === 'resign'
+        ? 'The West has it, and nobody had to climb the mountain.'
+        : war.how === 'time' ? `${mode === 'two' ? 'The East' : foe} ran out of time. The West has it.`
+        : mode === 'tale'
         ? 'Kieseritzky had taken a bishop, two rooks, and a queen. Anderssen had taken his time.'
-        : mode === 'two' ? 'The West has it.' : `${cap(FOES[level])} has no square left to stand on.`;
+        : mode === 'two' ? 'The West has it.' : `${foe} has no square left to stand on.`;
       if (holder && mode !== 'tale') text += ` ${holder} still has the Ring. Somebody should see to that.`;
       sound.take(true);
       stage.shadow(0.05);
       await wait(calm ? 200 : 900);
       await stage.collapse(out(king.sq));
     } else if (war.end === 'east') {
-      head = 'The Eye has you';
-      text = mode === 'two' ? 'Checkmate. The East has it.' : `Checkmate. ${holder ? `${holder} was found in the rubble with the Ring still on them.` : 'He had the Ring, and then he had everything else.'} You can take the last move back. Nobody has to know.`;
+      head = war.how === 'resign' ? (mode === 'two' ? 'The West resigns' : 'You resigned') : war.how === 'time' ? 'Out of time' : 'The Eye has you';
+      text = war.how
+        ? `${war.how === 'time' ? `${mode === 'two' ? 'The West' : 'You'} ran out of time. ` : ''}${mode === 'two' ? 'The East has it.' : `${foe} has it.`}${holder ? ` ${holder} had the Ring the whole way.` : ''}`
+        : mode === 'two' ? 'Checkmate. The East has it.' : `Checkmate. ${holder ? `${holder} was found in the rubble with the Ring still on them.` : 'He had the Ring, and then he had everything else.'} You can take the last move back. Nobody has to know.`;
       sound.defeat();
       await stage.doom();
     } else {
@@ -468,6 +550,8 @@ export async function start(flat: boolean) {
         repetition: 'The same position three times. It is walking in circles in the Emyn Muil.',
         fifty: 'Fifty moves with nothing taken and no pawn moved. Even Treebeard is bored.',
         bare: 'There is not enough left on the field to finish it.',
+        agreed: mode === 'two' ? 'Both sides shook on it. Everybody goes home.' : `${foe} took it. Everybody goes home, for now.`,
+        spent: `${war.board.turn === WHITE ? (mode === 'two' ? 'The West' : 'You') : mode === 'two' ? 'The East' : foe} ran out of time, but there was nothing left on the other side to win with.`,
       }[war.end as string]!;
       await wait(900);
     }
@@ -476,7 +560,7 @@ export async function start(flat: boolean) {
     save();
     $('.end h2').textContent = head;
     $('.end p').textContent = text;
-    $('[data-do="undo"]').hidden = war.end !== 'east' || mode === 'tale';
+    $('[data-do="undo"]').hidden = war.end !== 'east' || !!war.how || mode === 'tale';
     $('[data-do="again"]').textContent = mode === 'tale' ? 'Now you play' : 'Play again';
     $('[data-do="copy"]').textContent = 'Copy the moves';
     stageIs('end');
@@ -486,6 +570,7 @@ export async function start(flat: boolean) {
   // ---------------------------------------------------------------- buttons
 
   const title = () => {
+    keep();
     clear();
     stage.arrange(placings(war), true);
     stage.shadow(0.42);
@@ -507,6 +592,8 @@ export async function start(flat: boolean) {
       if (busy || !line.length) return;
       const n = mode === 'sauron' ? (line.length % 2 ? 1 : 2) : 1;
       line = line.slice(0, Math.max(0, line.length - n));
+      clock?.rewind(line.length);
+      parleyAt = -1;
       if (wornAt > line.length) wornAt = -1;
       war = replay(line, bearer, wornAt);
       chosen = -1;
@@ -519,9 +606,9 @@ export async function start(flat: boolean) {
         seat();
         stage.swing();
       }
-      save();
       say('Taken back.');
-      draw();
+      ready();
+      save();
     },
     undo() {
       stage.restore();
@@ -555,8 +642,10 @@ export async function start(flat: boolean) {
     },
     async puton() {
       $<HTMLDialogElement>('.wear').close();
+      if (fell()) return;
       const id = turnId;
       busy = true;
+      clock?.stop();
       chosen = -1;
       wornAt = line.length;
       war = replay(line, bearer, wornAt);
@@ -565,9 +654,39 @@ export async function start(flat: boolean) {
       await stage.wear(out(war.ring));
       if (id !== turnId) return;
       say('Nothing can take them on the next move. Now make yours.');
-      busy = false;
+      ready();
       save();
+    },
+    async draw() {
+      if (busy || war.end || parleyAt === line.length) return;
+      if (fell()) return;
+      const id = turnId;
+      parleyAt = line.length;
+      busy = true;
+      clock?.stop(); // the answer is on nobody's time
+      chosen = -1;
       draw();
+      let yes: boolean, no: string;
+      if (mode === 'two') {
+        const [a, b] = war.board.turn === WHITE ? ['West', 'East'] : ['East', 'West'];
+        yes = await parley(`The ${a} offers a draw. It is up to the ${b}.`, 'Take the draw', 'Play on');
+        no = `The ${b} would rather play on.`;
+      } else {
+        say(`${cap(FOES[level])} is thinking about it.`);
+        const a = await ask({ kind: 'think', line, level: 2, bearer: war.known ? war.ring : -1, hidden: -1, ms: 700 });
+        yes = takesDraw(a.score, line.length);
+        no = NO_DRAW[level];
+      }
+      if (id !== turnId) return;
+      if (yes) return void conclude('agreed');
+      say(no);
+      ready();
+    },
+    async resign() {
+      if (busy || war.end) return;
+      const id = turnId, west = war.board.turn === WHITE;
+      const yes = await parley(mode === 'two' ? `The ${west ? 'West' : 'East'} resigns, and the ${west ? 'East' : 'West'} wins?` : `Resign, and leave it all to ${FOES[level]}?`, 'Resign', 'Play on');
+      if (yes && id === turnId && !fell()) conclude(west ? 'east' : 'west', 'resign');
     },
     above(b) {
       b.setAttribute('aria-pressed', String(!!stage.overhead()));
@@ -582,7 +701,7 @@ export async function start(flat: boolean) {
       pauseButton();
     },
     async copy(b) {
-      const text = mode === 'tale' ? pgn(war, 'Anderssen', 'Kieseritzky') : pgn(war, mode === 'two' ? 'The West' : 'You', mode === 'two' ? 'The East' : cap(FOES[level]));
+      const text = mode === 'tale' ? pgn(war, 'Anderssen', 'Kieseritzky') : pgn(war, mode === 'two' ? 'The West' : 'You', mode === 'two' ? 'The East' : cap(FOES[level]), clock);
       try {
         await navigator.clipboard.writeText(text);
         b.textContent = 'Copied';
@@ -673,7 +792,7 @@ export async function start(flat: boolean) {
   page.classList.add('up');
 
   if (new URLSearchParams(location.search).has('probe')) {
-    Object.assign(window, { rank: { stage, press: (n: string) => press(out(parse(n))), actions, state: () => ({ busy, war, line, mode, level, herald: herald.textContent, stage: page.dataset.stage }), set(l: string[], b: string, m: Mode = 'sauron', worn = -1) {
+    Object.assign(window, { rank: { stage, press: (n: string) => press(out(parse(n))), actions, state: () => ({ clock: clock?.toJSON(), busy, war, line, mode, level, herald: herald.textContent, stage: page.dataset.stage }), set(l: string[], b: string, m: Mode = 'sauron', worn = -1) {
       const w = replay([], -1, -1).board;
       const moves = l.map((s) => { const x = w.fromSan(s)!; w.make(x); return x; });
       localStorage.setItem(SAVE, JSON.stringify({ mode: m, level: 1, line: moves, bearer: parse(b), wornAt: worn }));

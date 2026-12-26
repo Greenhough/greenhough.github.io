@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import BaseHead from '../components/BaseHead.astro';
 import { ROSTER } from '../scripts/back-rank/lore';
 import { parse } from '../scripts/back-rank/chess';
+import { CONTROLS } from '../scripts/back-rank/clock';
 
 // A new set of chessmen is a new address, so nobody is left with half of an old one.
 const version = createHash('sha1').update(readFileSync('public/assets/back-rank/men.bin')).digest('hex').slice(0, 8);
@@ -73,6 +74,17 @@ const ORDER = Array.from({ length: 64 }, (_, i) => i);
         <div class="hobbits">
           {hobbits.map((h) => <button type="button" data-sq={h.sq} aria-pressed="false">{h.name}</button>)}
         </div>
+        <label class="pace">
+          <span>Clock</span>
+          <select autocomplete="off">
+            <option value="0+0">No clock</option>
+            {CONTROLS.map((c) => (
+              <optgroup label={c.name}>
+                {c.times.map(([m, s]) => <option value={`${m}+${s}`}>{`${m} min${s ? ` + ${s} sec` : ''}`}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </label>
         <button type="button" class="big" data-do="give" disabled>Pick somebody</button>
       </section>
 
@@ -82,6 +94,8 @@ const ORDER = Array.from({ length: 64 }, (_, i) => i);
           <button type="button" class="war" data-do="wear">Put on the Ring</button>
           <button type="button" class="war solo" data-do="counsel">Ask Gandalf</button>
           <button type="button" class="war" data-do="back">Take it back</button>
+          <button type="button" class="war" data-do="draw">Offer a draw</button>
+          <button type="button" class="war" data-do="resign">Resign</button>
           <button type="button" class="told" data-do="pause">Pause</button>
           <button type="button" class="deep" data-do="above" aria-pressed="false">From above</button>
           <button type="button" data-do="sound" aria-pressed="true">Sound is on</button>
@@ -89,6 +103,11 @@ const ORDER = Array.from({ length: 64 }, (_, i) => i);
         </div>
         <ol class="sheet" data-when="play" aria-label="Moves so far" tabindex="0"></ol>
       </section>
+
+      <div class="clocks" data-when="play ending" hidden>
+        <div data-side="1" role="timer"><span></span> <b></b></div>
+        <div data-side="0" role="timer"><span></span> <b></b></div>
+      </div>
 
       <div class="squares" data-when="play" role="group" aria-label="The board. Use the arrow keys to move around it." hidden>
         {ORDER.map((i) => <button type="button" tabindex={i === 12 ? 0 : -1} style={`--f:${i % 8};--r:${7 - (i >> 3)}`} class={(i + (i >> 3)) % 2 ? 'light' : 'shade'}></button>)}
@@ -121,6 +140,13 @@ const ORDER = Array.from({ length: 64 }, (_, i) => i);
           <p>You can do this once. Nothing can take the Ring-bearer on the next enemy move. After that, he knows exactly who has it, and he will come for them.</p>
           <button type="button" class="big" data-do="puton">Put it on</button>
           <button>Leave it in the pocket</button>
+        </form>
+      </dialog>
+      <dialog class="parley" aria-label="A question">
+        <form method="dialog">
+          <p></p>
+          <button value="yes" class="big"></button>
+          <button value="no" autofocus></button>
         </form>
       </dialog>
       <noscript><p class="bare">The board needs JavaScript turned on.</p></noscript>
@@ -158,7 +184,7 @@ const ORDER = Array.from({ length: 64 }, (_, i) => i);
   .three #field { display: block; }
   #field.point { cursor: pointer; }
   body[data-stage] main { position: fixed; inset: 0; pointer-events: none; }
-  body[data-stage] :is(button, dialog, .sheet) { pointer-events: auto; }
+  body[data-stage] :is(button, select, dialog, .sheet) { pointer-events: auto; }
 
   body[data-stage] button {
     font: inherit;
@@ -225,6 +251,11 @@ const ORDER = Array.from({ length: 64 }, (_, i) => i);
   body[data-stage] .hobbits button { text-decoration-color: transparent; padding: 7px 0; }
   body[data-stage] .hobbits button[aria-pressed="true"] { color: var(--gold); text-decoration-color: currentColor; }
 
+  .pace { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .pace span { color: var(--dim); }
+  body[data-stage] .pace select { font: inherit; color: var(--bone); background: #15151a; border: 1px solid rgb(239 229 207 / .34); border-radius: 2px; min-height: 44px; padding: 6px 10px; cursor: pointer; }
+  body[data-stage] .pace select:hover { border-color: var(--gold); }
+
   /* ---------- the game ---------- */
   .play { position: absolute; inset: auto 0 0; padding: 70px var(--edge) calc(10px + env(safe-area-inset-bottom)); box-sizing: border-box; background: linear-gradient(to top, rgb(8 9 12 / .8), rgb(8 9 12 / .42) 55%, transparent); }
   .herald { font-size: clamp(18px, 1.55vw, 22px); line-height: 1.4; max-width: 34em; min-height: 1.4em; text-shadow: 0 1px 10px rgb(0 0 0 / .8); transition: opacity .17s; text-wrap: pretty; }
@@ -252,6 +283,13 @@ const ORDER = Array.from({ length: 64 }, (_, i) => i);
   body[data-stage] .sheet:empty { display: none; }
   .sheet li { counter-increment: n; display: grid; grid-template-columns: 2em 4.4em 4.4em; margin: 0; }
   .sheet li::before { content: counter(n) '.'; color: var(--dim); }
+
+  body:not([data-clock]) .clocks { display: none; }
+  .clocks { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: var(--edge); display: grid; gap: 6px; }
+  .clocks div { display: flex; justify-content: space-between; align-items: baseline; gap: 22px; padding: 5px 14px 6px; min-width: 190px; box-sizing: border-box; border-radius: 2px; background: rgb(12 12 16 / .74); color: var(--dim); }
+  .clocks b { font-weight: 400; font-size: 28px; line-height: 1.15; font-variant-numeric: lining-nums tabular-nums; }
+  .clocks .on { color: var(--bone); background: rgb(12 12 16 / .9); box-shadow: inset 3px 0 0 var(--gold); }
+  .clocks .low b { color: var(--ember); }
 
   .who { position: absolute; left: 0; top: 0; padding: 4px 11px 5px; font-size: 16px; line-height: 1.3; white-space: nowrap; background: rgb(12 12 16 / .86); border-radius: 2px; }
 
@@ -314,6 +352,11 @@ const ORDER = Array.from({ length: 64 }, (_, i) => i);
     .hobbits { margin: 8px 0 2px; }
     body[data-stage] .sheet { display: none; }
     .tools { gap: 0 20px; font-size: 16px; }
+    .clocks { left: 12px; right: 12px; grid-template-columns: 1fr 1fr; }
+    .clocks div { min-width: 0; padding: 4px 10px 5px; gap: 8px; font-size: 15px; white-space: nowrap; }
+    .clocks [data-side="0"] { order: -1; }
+    .clocks b { font-size: 24px; }
+    html:not(.three) [data-clock] .squares { top: 70px; }
   }
   @media (max-height: 560px) and (min-width: 761px) {
     .title h1 { font-size: 15vh; }

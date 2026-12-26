@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Board, parse, type Move } from './chess.ts';
 import { FIRE, IMMORTAL, MEETINGS, ROSTER } from './lore.ts';
-import { choices, into, out, pgn, replay, tell } from './war.ts';
+import { canWin, choices, into, out, pgn, replay, takesDraw, tell } from './war.ts';
 
 const play = (sans: string) => {
   const b = new Board();
@@ -79,4 +79,32 @@ test('everybody has a name and something said about them', () => {
   for (const k of Object.keys(MEETINGS)) for (const s of k.split(' ')) assert.ok(ROSTER[parse(s)], k);
   assert.equal(Object.keys(FIRE).length, 8);
   for (let i = 0; i < 64; i++) assert.equal(out(into(i)), i);
+});
+
+test('running out of time only loses to somebody who could win', () => {
+  const b = new Board();
+  assert.ok(canWin(b, 0) && canWin(b, 8));
+  const left = (men: Record<string, number>) => {
+    b.at.fill(0);
+    for (const [s, p] of Object.entries(men)) b.at[parse(s)] = p;
+    return [canWin(b, 0), canWin(b, 8)];
+  };
+  assert.deepEqual(left({ e1: 6, e8: 14 }), [false, false]);
+  assert.deepEqual(left({ e1: 6, c1: 3, e8: 14, a7: 9 }), [false, true]);
+  assert.deepEqual(left({ e1: 6, c1: 3, b1: 2, e8: 14, d8: 13 }), [true, true]);
+});
+
+test('Sauron takes a draw when he is losing, or when it is late and level', () => {
+  assert.equal(takesDraw(0, 10), false);
+  assert.equal(takesDraw(300, 10), true);
+  assert.equal(takesDraw(0, 70), true);
+  assert.equal(takesDraw(-300, 70), false);
+});
+
+test('a game that ends off the board is written down properly', () => {
+  const w = replay(play('e4 e5'), -1, -1);
+  assert.match(pgn({ ...w, end: 'east', how: 'resign' }, 'a', 'b'), /0-1/);
+  assert.match(pgn({ ...w, end: 'agreed' }, 'a', 'b'), /1\/2-1\/2/);
+  const timed = pgn({ ...w, end: 'west', how: 'time' }, 'a', 'b', { base: 180_000, inc: 2000 });
+  assert.match(timed, /\[Result "1-0"\]\n\[TimeControl "180\+2"\]\n\[Termination "time forfeit"\]\n\n1\. e4 e5 1-0/);
 });
