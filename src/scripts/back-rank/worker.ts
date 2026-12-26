@@ -4,7 +4,7 @@ import { gaze, think } from './search';
 
 export type Level = 0 | 1 | 2 | 3;
 export type Ask =
-  | { id: number; kind: 'think'; line: Move[]; level: Level; bearer: number; hidden: number }
+  | { id: number; kind: 'think'; line: Move[]; level: Level; bearer: number; hidden: number; ms?: number }
   | { id: number; kind: 'counsel'; line: Move[]; bearer: number }
   | { id: number; kind: 'gaze'; line: Move[] };
 export interface Answer { id: number; move: Move; score: number; at: number }
@@ -28,6 +28,7 @@ onmessage = ({ data }: MessageEvent<Ask>) => {
   } else {
     b.bearer = data.bearer;
     const limits = { ...LEVELS[data.level], hidden: data.hidden };
+    if (data.ms) limits.ms = Math.min(limits.ms, data.ms);
     // Not the same opening every time.
     if (data.line.length < 8 && !limits.slack) Object.assign(limits, { slack: 26, depth: 5 });
     ({ move, score } = think(b, limits));

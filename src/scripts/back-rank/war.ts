@@ -24,7 +24,10 @@ export interface War {
   worn: boolean;
   /** Ply the Ring was taken on, or -1. */
   lostAt: number;
-  end: null | 'fire' | 'west' | 'east' | 'stalemate' | 'repetition' | 'fifty' | 'bare';
+  /** `agreed` and `spent` are draws that nobody can see from the board. */
+  end: null | 'fire' | 'west' | 'east' | 'stalemate' | 'repetition' | 'fifty' | 'bare' | 'agreed' | 'spent';
+  /** Set when a side won because the other one resigned or ran out of time. */
+  how?: 'resign' | 'time';
 }
 
 export function replay(line: Move[], bearer: number, wornAt: number): War {
@@ -74,6 +77,21 @@ export function choices(war: War): Move[] {
   return seen.length ? seen : all;
 }
 
+/** Whether a side has enough left to ever win, for when the other runs out of time. */
+export function canWin(board: Board, side: number): boolean {
+  let minors = 0;
+  for (let s = 0; s < 120; s++) {
+    if (s & 0x88 || !board.at[s] || (board.at[s] & 8) !== side) continue;
+    const k = letter(board.at[s] & 7).toLowerCase();
+    if ('prq'.includes(k)) return true;
+    if (k !== 'k') minors++;
+  }
+  return minors > 1;
+}
+
+/** Whether Sauron takes a draw. The score is the West's: he takes it if he is losing, or if it is late and level. */
+export const takesDraw = (score: number, plies: number) => score > 120 || (plies >= 60 && score > -40);
+
 export const nameOf = (s: Soldier) => ROSTER[s.home].name;
 const KIND: Record<string, string> = { Q: 'queen', R: 'rook', B: 'bishop', N: 'knight' };
 
@@ -105,11 +123,12 @@ const sq = (n: string) => (+n[1] - 1) * 16 + n.charCodeAt(0) - 97;
 const wasPawn = (home: number) => home >> 4 === 1 || home >> 4 === 6;
 export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function pgn(war: War, west: string, east: string) {
+export function pgn(war: War, west: string, east: string, clock?: { base: number; inc: number } | null) {
   const result = war.end === 'west' || war.end === 'fire' ? '1-0' : war.end === 'east' ? '0-1' : war.end ? '1/2-1/2' : '*';
   const d = new Date();
   const date = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
   const moves = war.san.map((s, i) => (i % 2 ? s : `${i / 2 + 1}. ${s}`)).join(' ');
   const note = war.end === 'fire' ? ' {The Ring went into the fire.}' : '';
-  return `[Event "The War of the Ring"]\n[Site "Middle-earth"]\n[Date "${date}"]\n[White "${west}"]\n[Black "${east}"]\n[Result "${result}"]\n\n${moves}${note} ${result}\n`;
+  const more = (clock ? `[TimeControl "${clock.base / 1000}${clock.inc ? `+${clock.inc / 1000}` : ''}"]\n` : '') + (war.how === 'time' || war.end === 'spent' ? '[Termination "time forfeit"]\n' : '');
+  return `[Event "The War of the Ring"]\n[Site "Middle-earth"]\n[Date "${date}"]\n[White "${west}"]\n[Black "${east}"]\n[Result "${result}"]\n${more}\n${moves}${note} ${result}\n`;
 }

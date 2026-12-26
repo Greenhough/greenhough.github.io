@@ -280,7 +280,9 @@ export async function createScene(o: Options) {
   let free = false;
   let east = false; // which side you are sitting on
   let swings = 0;
-  let fromAbove = false, book = 0; // how much the men have turned into drawings
+  let above = false; // yours to choose, and it stays chosen until you say otherwise
+  const fromAbove = () => above && view === 'play';
+  let book = 0; // how much the men have turned into drawings
 
   function frameFor(v: View): Partial<typeof goal> & { aim: THREE.Vector3 } {
     const tall = camera.aspect < 0.8;
@@ -302,6 +304,7 @@ export async function createScene(o: Options) {
         const far = clamp(4.75 / across + 3.4, 12.6, 25);
         // High enough to see a pawn over whoever is standing in front of him.
         const pitch = tall ? 0.82 : 0.7;
+        if (above) return { yaw: east ? Math.PI : 0, pitch: 1.5, far: far * 0.98, aim: new THREE.Vector3(0, 0, 0), fov, shift: 0 };
         return { yaw: (east ? Math.PI : 0) + (tall ? -0.07 : 0), pitch, far, aim: new THREE.Vector3(0, 0, (tall ? 0.1 : -0.3) * (east ? -1 : 1)), fov, shift: tall ? 0.075 : 0.03 };
       }
       case 'west':
@@ -320,14 +323,13 @@ export async function createScene(o: Options) {
     view = v;
     stiff = speed;
     free = v === 'play';
-    fromAbove = false;
     world.tower(v === 'title' ? TOWER_TALL : TOWER_PLAY);
     Object.assign(goal, frameFor(v));
     // The short way round.
     while (goal.yaw - cam.yaw > Math.PI) cam.yaw += Math.PI * 2;
     while (goal.yaw - cam.yaw < -Math.PI) cam.yaw -= Math.PI * 2;
   }
-  /** Round to the other side of the table, and back to the usual height. */
+  /** Round to the other side of the table, and back to the usual height, or to above it. */
   async function swing() {
     if (o.calm) return show('play', 3);
     show('play', 9);
@@ -511,7 +513,7 @@ export async function createScene(o: Options) {
     uPx.value = (h * ratio) / (2 * Math.tan((camera.fov * Math.PI) / 360));
     const { yaw, pitch, far } = goal;
     Object.assign(goal, frameFor(view));
-    if (view === 'play' && (touched() || fromAbove)) Object.assign(goal, { yaw, pitch, far });
+    if (view === 'play' && touched()) Object.assign(goal, { yaw, pitch, far });
   }
   const touched = () => stiff === 14 || stiff === 10;
   // Changing the size wipes the picture, so draw it again in the same breath.
@@ -563,7 +565,7 @@ export async function createScene(o: Options) {
       band.scale.setScalar(bandScale);
     }
     for (const m of men.values()) if (m.skin.uSeen.value !== (m.mesh.userData.want ?? 0)) m.skin.uSeen.value += ((m.mesh.userData.want ?? 0) - m.skin.uSeen.value) * (1 - Math.exp(-dt * 12));
-    const drawn = fromAbove && goal.pitch > 1.2 ? 1 : 0;
+    const drawn = fromAbove() && goal.pitch > 1.2 ? 1 : 0;
     book = o.calm ? drawn : clamp(book + Math.sign(drawn - book) * dt * 2.2, 0, 1);
     for (const m of men.values()) {
       const b = smoothstep(book, 0, 1);
@@ -631,11 +633,9 @@ export async function createScene(o: Options) {
     swing,
     /** From above, the way it is in books. Again to come back. */
     overhead() {
-      const up = fromAbove;
+      above = !above;
       show('play', 3.5);
-      fromAbove = !up;
-      if (!up) Object.assign(goal, { pitch: 1.5, yaw: east ? Math.PI : 0, shift: 0.0, far: goal.far * 0.98, aim: new THREE.Vector3(0, 0, 0) });
-      return !up;
+      return above;
     },
     /** Which files count when a click could be a man or the square behind him. */
     want(squares: Iterable<number>) {
